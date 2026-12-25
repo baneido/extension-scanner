@@ -18,6 +18,7 @@ import {
 } from "../alerts/notifier";
 import { isBlocklisted } from "../scoring/classification";
 import { updateThreatDetails } from "../data/threat-details";
+import { getVerdictFeed } from "../data/verdict-feed";
 import { loadManagedPolicy } from "../policy/managed-policy";
 import { reportScan } from "../policy/report";
 import { updateHistory } from "../history/history";
@@ -249,7 +250,13 @@ async function doScan(): Promise<void> {
   await saveHistory(history);
 
   const policy = await loadManagedPolicy();
-  const newResult = scoreAll(installed, history, now, policy);
+  const newResult = scoreAll(
+    installed,
+    history,
+    now,
+    policy,
+    await getVerdictFeed()
+  );
   await saveScanResult(newResult);
   await updateBadge(newResult.summary);
 

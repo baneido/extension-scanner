@@ -40,6 +40,7 @@ export const STORAGE_KEYS = {
   EXTENSION_HISTORY: "extensionHistory",
   THREAT_DETAILS: "threatDetails",
   REPORT_STATE: "reportState",
+  VERDICT_FEED: "verdictFeed",
 } as const;
 
 // A blocklist not successfully refreshed within this window is shown as stale.
@@ -72,3 +73,10 @@ export const BLOCKLIST_SOURCE_URL =
 export const THREAT_DETAILS_SOURCE_URL =
   "https://raw.githubusercontent.com/The-Privacy-Commons-Institute/chrome-mal-ids/refs/heads/master/data/current-list.json";
 export const THREAT_DETAILS_RETRY_MS = 24 * 60 * 60 * 1000;
+
+// Verdicts from reviewing extension contents, published by our own workflow
+// (docs/analysis.md). An empty public key switches the feature off.
+export const VERDICT_FEED_URL =
+  "https://raw.githubusercontent.com/baneido/extension-scanner/refs/heads/verdict-feed/verdicts.json";
+export const VERDICT_FEED_PUBLIC_KEY: string = "";
+export const VERDICT_FEED_INTERVAL_MS = 24 * 60 * 60 * 1000;

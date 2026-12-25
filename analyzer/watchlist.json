@@ -1,0 +1,4 @@
+{
+  "comment": "Store IDs to analyze daily, in addition to src/data/known-extensions.ts.",
+  "ids": []
+}

@@ -8,6 +8,7 @@ import {
   verdictRiskLevel,
 } from "./classification";
 import { RECENT_CHANGE_MS } from "../shared/constants";
+import { findVerdict, type VerdictFeed } from "../data/verdict-feed";
 import type { ManagedPolicy } from "../policy/managed-policy";
 import type {
   ScoredExtension,
@@ -53,6 +54,7 @@ const NOT_COVERED_BY_APPROVAL = new Set([
   "blocklist",
   "recent-changes",
   "policy",
+  "analysis",
 ]);
 
 export function scoreExtension(
@@ -121,7 +123,8 @@ export function scoreAll(
   extensions: InspectedExtension[],
   history: ExtensionHistoryMap,
   now: number,
-  policy: ManagedPolicy = {}
+  policy: ManagedPolicy = {},
+  verdictFeed: VerdictFeed | null = null
 ): ScanResult {
   const scored = extensions
     .map(({ info, allSitesAccess }) =>
@@ -130,6 +133,7 @@ export function scoreAll(
         recentChanges: (history[info.id]?.changes ?? []).filter(
           (change) => now - change.at <= RECENT_CHANGE_MS
         ),
+        reviewed: findVerdict(verdictFeed, info.id, info.version),
         orgStance: orgStance(info.id, policy),
       })
     )

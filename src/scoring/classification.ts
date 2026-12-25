@@ -24,6 +24,9 @@ export function decideVerdict(
 ): Verdict {
   if (hasBlocklistMatch(ruleResults)) return "malware";
   if (ruleResults.some((r) => r.ruleId === "policy-blocked")) return "blocked";
+  if (ruleResults.some((r) => r.ruleId === "analysis-malicious")) {
+    return "dangerous";
+  }
   const broad = accessScore >= BROAD_ACCESS_SCORE;
   if (broad && evidenceScore >= EVIDENCE_THRESHOLDS.DANGEROUS_WITH_BROAD_ACCESS) {
     return "dangerous";

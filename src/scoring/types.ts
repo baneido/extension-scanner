@@ -1,3 +1,4 @@
+import type { ReviewedVerdict } from "../data/verdict-feed";
 import type { ExtensionChange, RuleResult } from "../shared/types";
 
 /** An installed extension with the facts ExtensionInfo leaves out. */
@@ -13,6 +14,8 @@ export interface ScanContext {
   allSitesAccess?: boolean;
   // Changes observed recently enough to count as evidence, oldest first.
   recentChanges?: ExtensionChange[];
+  // The published review of this version's contents, if there is one.
+  reviewed?: ReviewedVerdict;
   // Decided by the administrator of a managed browser.
   orgStance?: "blocked" | "approved";
 }
