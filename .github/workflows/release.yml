@@ -85,7 +85,7 @@ jobs:
           ### Installation
           
           #### From Chrome Web Store (Recommended)
-          *Coming soon*
+          [Extension Scanner](https://chromewebstore.google.com/detail/olhpmkhachpgkbegmbaknmagdmgaibdg). A new version appears there after Google's review.
           
           #### Manual Installation (Developer Mode)
           1. Download \`extension-scanner-v${{ steps.version.outputs.version }}.zip\` from the assets below

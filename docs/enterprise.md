@@ -18,7 +18,7 @@ The scanner reports; it does not disable anything by itself. To enforce, use Chr
 
 ### Where to put them
 
-Replace `<id>` with the scanner's ID from `chrome://extensions`. It differs between the Web Store version and an unpacked copy.
+Replace `<id>` with the scanner's ID: `olhpmkhachpgkbegmbaknmagdmgaibdg` for the Web Store version. An unpacked copy has another one, shown in `chrome://extensions`.
 
 - **Google Admin console**: Apps & extensions → the scanner → Policy for extensions. Enter each setting as `{"blockedExtensionIds": {"Value": ["..."]}}`.
 - **Windows registry**: `HKLM\Software\Policies\Google\Chrome\3rdparty\extensions\<id>\policy`.

@@ -1,11 +1,11 @@
 # Chrome Web Store listing
 
-Text to paste into the Developer Dashboard. Screenshots are in `store/screenshots/` (1280×800); regenerate them with `npm run build && node scripts/store-screenshots.mjs`.
+Text for the Developer Dashboard. The published item is [olhpmkhachpgkbegmbaknmagdmgaibdg](https://chromewebstore.google.com/detail/olhpmkhachpgkbegmbaknmagdmgaibdg); update it, never create a new one. Screenshots are in `store/screenshots/` (1280×800); regenerate them with `npm run build && node scripts/store-screenshots.mjs`.
 
 ## Store listing tab
 
 - **Category**: Privacy & Security
-- **Language**: English, with a Japanese translation
+- **Language**: the published description is Japanese; the English text is for a translation
 - **Store icon**: `public/icons/icon-128.png`
 - **Homepage URL**: https://github.com/baneido/extension-scanner
 - **Support URL**: https://github.com/baneido/extension-scanner/issues
@@ -25,7 +25,7 @@ It keeps two questions apart: what an extension could do, and whether there is a
 
 When it finds known malware, it explains why, lets you disable all of it at once, and walks you through what to do next.
 
-Private by design: scanning happens on your computer. There is no account, no tracking and no server of ours. Open source.
+Private by design: scanning happens on your computer. There is no account, no tracking and no server of ours. Open source. Only if an administrator, such as your employer, sets it up does it send the list of extensions and their verdicts to that organization's server.
 
 No tool catches everything. A clean result means no reason for suspicion was found, not that an extension is proven safe.
 
@@ -44,7 +44,7 @@ Extension Scannerは、すでに入っている拡張機能を調べます。
 
 既知のマルウェアが見つかったら、理由を説明し、まとめて無効化でき、次にやることを順に案内します。
 
-スキャンはお使いのコンピューターの中で行います。アカウント登録も追跡もなく、私たちのサーバーもありません。オープンソースです。
+スキャンはお使いのコンピューターの中で行います。アカウント登録も追跡もなく、私たちのサーバーもありません。オープンソースです。会社などの管理者が設定した場合だけ、拡張機能の一覧と判定をその組織のサーバーに送ります。
 
 すべてを検知できるツールはありません。警告が出ないのは「疑う理由が見つからなかった」という意味で、安全の証明ではありません。
 
@@ -63,17 +63,16 @@ Extension Scannerは、すでに入っている拡張機能を調べます。
 
 **Data usage**: the scanner sends us nothing. Its optional report goes only to a server that the administrator of a managed browser sets up. Check the dashboard's current definitions of "collect" against that feature before certifying.
 
-## First publication
+## Publishing an update
 
-The API cannot create an item, so the first version is uploaded by hand.
+By hand:
 
-1. Register at the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) (one-time fee, two-step verification required).
-2. Upload the ZIP from the [latest release](https://github.com/baneido/extension-scanner/releases), fill in the two tabs from this file, and submit for review.
+1. In the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), open the item and upload the ZIP from the [latest release](https://github.com/baneido/extension-scanner/releases) under **Package**.
+2. Compare the listing and privacy tabs with this file. The API cannot change either, so do this whenever they differ, also with the workflow below.
+3. Submit for review.
 
-## Later versions
-
-`.github/workflows/publish-store.yml` uploads a released ZIP and submits it for review. It runs only when started by hand. To set it up:
+With the workflow: `.github/workflows/publish-store.yml` uploads a released ZIP and submits it for review. It runs only when started by hand. To set it up:
 
 1. In a Google Cloud project, enable the Chrome Web Store API and create a service account without roles.
-2. In the Developer Dashboard, add the service account's email under **Account**.
-3. In the repository settings, create the environment `chrome-web-store` with yourself as a required reviewer. Add the secret `CWS_SERVICE_ACCOUNT_KEY` (the account's JSON key) and the variables `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID`.
+2. In the Developer Dashboard, add the service account's email in the account section.
+3. In the repository settings, create the environment `chrome-web-store` with yourself as a required reviewer. Add the secret `CWS_SERVICE_ACCOUNT_KEY` (the account's JSON key) and the variables `CWS_PUBLISHER_ID` (shown under the publisher's settings) and `CWS_EXTENSION_ID` (`olhpmkhachpgkbegmbaknmagdmgaibdg`).

@@ -47,6 +47,8 @@ The extension evaluates multiple risk factors:
 
 ### 🚀 Installation
 
+Install [Extension Scanner from the Chrome Web Store](https://chromewebstore.google.com/detail/olhpmkhachpgkbegmbaknmagdmgaibdg), or build it yourself:
+
 #### From Source
 
 1. Clone this repository:
