@@ -44,6 +44,10 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 - Administrator settings from `chrome.storage.managed` (schema: `public/managed-schema.json`). Act on `loadEffectivePreferences()`; `loadPreferences()` is only for editing the user's own values
 - `report.ts` sends scan results only to a `reportUrl` set by policy
 
+**Content Analysis** (`analyzer/`, `docs/analysis.md`)
+- Node-side static analysis of extension packages. A person reviews the results into `analyzer/verdicts.json`; a workflow signs and publishes them; `src/data/verdict-feed.ts` verifies the Ed25519 signature. Off while `VERDICT_FEED_PUBLIC_KEY` is empty
+- Runtime imports in files that Node scripts load need the `.ts` extension
+
 **Accuracy** (`test/accuracy/`)
 - Verdicts for real manifests of honest extensions and modeled attacks. A pattern metadata cannot catch carries `knownMiss`; CI prints the rates
 

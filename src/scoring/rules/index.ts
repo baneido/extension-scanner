@@ -6,6 +6,7 @@ import { metadataRule } from "./metadata";
 import { impersonationRule } from "./impersonation";
 import { recentChangesRule } from "./recent-changes";
 import { policyRule } from "./policy";
+import { analysisRule } from "./analysis";
 import type { ScoringRule } from "../types";
 
 export const allRules: ScoringRule[] = [
@@ -17,4 +18,5 @@ export const allRules: ScoringRule[] = [
   impersonationRule,
   recentChangesRule,
   policyRule,
+  analysisRule,
 ];

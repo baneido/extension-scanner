@@ -1,0 +1,67 @@
+name: Watch extension updates
+
+# Analyzes the watched extensions daily and opens an issue when an update
+# changed something a person should look at. Reports are kept on their own
+# branch. It accuses nobody: only analyzer/verdicts.json reaches users.
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: watch-extensions
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: '22'
+
+      - name: Get earlier reports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/extension-reports; then
+            git fetch origin extension-reports
+            git worktree add ../reports FETCH_HEAD
+          else
+            git worktree add --detach ../reports
+            cd ../reports
+            git checkout --orphan extension-reports
+            git rm -rfq .
+          fi
+
+      - name: Analyze
+        run: node scripts/watch-extensions.mjs ../reports "$RUNNER_TEMP/notes.md"
+
+      - name: Save reports
+        working-directory: ../reports
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No package changed."
+          else
+            git commit -qm "Reports of ${{ github.run_id }}"
+            git push origin HEAD:refs/heads/extension-reports
+          fi
+
+      - name: Open an issue if something needs a review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f "$RUNNER_TEMP/notes.md" ]; then
+            gh issue create \
+              --title "Review extension updates ($(date -u +%F))" \
+              --body-file "$RUNNER_TEMP/notes.md"
+          fi

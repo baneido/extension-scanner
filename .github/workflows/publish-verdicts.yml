@@ -1,0 +1,52 @@
+name: Publish verdicts
+
+# Signs the reviewed verdicts and publishes them on the verdict-feed branch,
+# where the extension reads them. Does nothing until the signing key is set up
+# (docs/analysis.md).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - analyzer/verdicts.json
+      - src/shared/constants.ts
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-verdicts
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: '22'
+
+      - name: Sign and publish
+        env:
+          VERDICT_SIGNING_KEY: ${{ secrets.VERDICT_SIGNING_KEY }}
+        run: |
+          if [ -z "$VERDICT_SIGNING_KEY" ]; then
+            echo "::notice::VERDICT_SIGNING_KEY is not set; nothing published."
+            exit 0
+          fi
+          node scripts/sign-verdicts.mjs "$RUNNER_TEMP/verdicts.json"
+          unset VERDICT_SIGNING_KEY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan verdict-feed
+          git rm -rfq .
+          cp "$RUNNER_TEMP/verdicts.json" verdicts.json
+          git add verdicts.json
+          git commit -qm "Verdicts from ${{ github.sha }}"
+          git push -f origin HEAD:refs/heads/verdict-feed

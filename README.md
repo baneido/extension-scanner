@@ -185,6 +185,9 @@ npm run dev
 # Production build
 npm run build
 
+# Look into an extension's code without running it (docs/analysis.md)
+npm run analyze -- <folder | .crx | .zip | store ID>
+
 # Type check and tests
 npm run typecheck
 npm test

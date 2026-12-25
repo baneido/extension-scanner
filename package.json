@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "update-blocklist": "node scripts/update-blocklist-snapshot.mjs",
+    "analyze": "node --no-warnings scripts/analyze-extension.mjs",
     "check-blocklist": "node scripts/check-blocklist-feed.mjs"
   },
   "engines": {
