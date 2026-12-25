@@ -32,6 +32,8 @@ body {
 }
 
 .title {
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 22px;
   font-weight: 700;
 }
@@ -61,6 +63,8 @@ body {
 }
 
 .btn-scan {
+  white-space: nowrap;
+  flex-shrink: 0;
   background: #1a1a2e;
   color: white;
 }

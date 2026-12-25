@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-and-release:
@@ -27,6 +29,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Typecheck and test
+        run: npm run typecheck && npm test
 
       - name: Build extension
         run: npm run build
@@ -63,6 +68,14 @@ jobs:
           CHECKSUM=$(sha256sum extension-scanner-v${{ steps.version.outputs.version }}.zip)
           echo "sha256=$CHECKSUM" >> $GITHUB_OUTPUT
 
+      # Lets anyone confirm that the ZIP was built here from this commit:
+      # gh attestation verify <zip> --repo baneido/extension-scanner
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: extension-scanner-v${{ steps.version.outputs.version }}.zip
+
       - name: Generate release notes
         id: release_notes
         run: |
@@ -86,6 +99,9 @@ jobs:
           - All icons (16px, 48px, 128px)
           - Service worker, popup, and dashboard UI
           
+          ### Verify the download
+          \`gh attestation verify extension-scanner-v${{ steps.version.outputs.version }}.zip --repo ${{ github.repository }}\` confirms that it was built by this repository's release workflow.
+
           ### Checksums
           \`\`\`
           ${{ steps.checksum.outputs.sha256 }}

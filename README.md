@@ -7,7 +7,7 @@
 A modern Chrome extension that monitors and detects potentially malicious browser extensions using a rule-based scoring system.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Chrome](https://img.shields.io/badge/Chrome-88%2B-green.svg)](https://www.google.com/chrome/)
+[![Chrome](https://img.shields.io/badge/Chrome-120%2B-green.svg)](https://www.google.com/chrome/)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-orange.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
 
@@ -218,6 +218,10 @@ See [CLAUDE.md](CLAUDE.md) for detailed architecture documentation.
 
 Contributions are welcome! Please feel free to submit a Pull Request. For major changes, please open an issue first to discuss what you would like to change.
 
+### 🔒 Privacy
+
+Scanning happens on your computer and nothing is sent to us. See the [privacy policy](docs/privacy.md).
+
 ### 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
@@ -383,6 +387,10 @@ npm run build
 ```
 
 詳細なアーキテクチャドキュメントは[CLAUDE.md](CLAUDE.md)を参照してください。
+
+### 🔒 プライバシー
+
+スキャンはコンピューター内で行い、私たちには何も送りません。[プライバシーポリシー](docs/privacy.md)を参照してください。
 
 ### 📄 ライセンス
 
