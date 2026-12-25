@@ -1,5 +1,17 @@
 export type RiskLevel = "red" | "yellow" | "green";
 
+/**
+ * The conclusion about an extension, from the evidence of malice combined with
+ * how much damage its access would allow. Worst first.
+ */
+export type Verdict =
+  | "malware" // on the known-malware blocklist
+  | "dangerous" // strong evidence and broad access
+  | "caution" // some evidence and broad access
+  | "review" // evidence, but limited access
+  | "powerful" // broad access and nothing against it; not a warning
+  | "ok";
+
 export interface BlocklistEntry {
   reason: string;
   source: string;
@@ -46,7 +58,12 @@ export interface ScoredExtension {
   icons: Array<{ size: number; url: string }>;
   mayDisable: boolean;
 
-  totalScore: number;
+  // What it could do: permissions and site access. High for many honest
+  // extensions, so it never raises an alarm by itself.
+  accessScore: number;
+  // Reasons to suspect it, independent of what it could do.
+  evidenceScore: number;
+  verdict: Verdict;
   riskLevel: RiskLevel;
   ruleResults: RuleResult[];
   scannedAt: number;
@@ -100,6 +117,17 @@ export interface ExtensionHistory {
   snapshot: ExtensionSnapshot;
   // Oldest first.
   changes: ExtensionChange[];
+}
+
+/** What the threat feed knows about a blocklisted extension. */
+export interface ThreatDetails {
+  threatTypes: string[];
+  // "confirmed" by the feed's own analysis, "reported" by a third party only,
+  // or "disputed" when the two disagree. All are treated as malware.
+  confidence: "confirmed" | "reported" | "disputed";
+  notes?: string;
+  articleUrl?: string;
+  discoveredOn?: string;
 }
 
 export type ExtensionHistoryMap = Record<string, ExtensionHistory>;

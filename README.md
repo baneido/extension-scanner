@@ -21,12 +21,12 @@ A modern Chrome extension that monitors and detects potentially malicious browse
 
 ### 📋 Overview
 
-Extension Scanner is a security-focused Chrome extension that helps protect your browser by analyzing installed extensions for potential threats. It uses a sophisticated rule-based scoring system to evaluate extension permissions, metadata, and blocklist status, then classifies each extension as safe, medium risk, or high risk.
+Extension Scanner is a security-focused Chrome extension that helps protect your browser by analyzing installed extensions for potential threats. It uses a sophisticated rule-based scoring system to evaluate extension permissions, metadata, and blocklist status, then tells apart what an extension *could* do from the reasons to *suspect* it.
 
 ### ✨ Features
 
 - 🔍 **Automated Scanning**: Periodic scans every hour to detect new threats
-- 🎯 **Risk Classification**: Three-tier system (Safe/Medium/High Risk)
+- 🎯 **Risk Classification**: Three-tier system (No warnings/Medium/High Risk)
 - 📊 **Real-time Dashboard**: Modern cyberpunk-themed UI with detailed threat analysis
 - 🚨 **Threat Notifications**: Alerts when high-risk extensions are detected
 - 🗂️ **Blocklist Integration**: Syncs with community-maintained malicious extension database
@@ -42,6 +42,8 @@ The extension evaluates multiple risk factors:
 3. **Host Permissions**: Flags broad host access patterns (`<all_urls>`, `*://*/*`)
 4. **Installation Type**: Identifies unpacked/development extensions
 5. **Metadata Quality**: Validates presence of descriptions, homepages, and update URLs
+6. **Impersonation**: Names that copy a well-known extension, including lookalike letters
+7. **Recent Changes**: Access, update source or name changed by an update in the last 30 days
 
 ### 🚀 Installation
 
@@ -75,9 +77,9 @@ The extension evaluates multiple risk factors:
 
 1. Click the Extension Scanner icon in your toolbar
 2. View the security status summary:
-   - 🔴 **High Risk**: Extensions scoring ≥70 (immediate action recommended)
-   - 🟡 **Medium Risk**: Extensions scoring 30-69 (review recommended)
-   - 🟢 **Safe**: Extensions scoring <30
+   - 🔴 **High Risk**: known malware, or strong evidence combined with broad access (immediate action recommended)
+   - 🟡 **Medium Risk**: some evidence (review recommended)
+   - 🟢 **OK**: nothing against it. Extensions with broad access are labeled "Powerful access"
 3. Click "Scan Now" to run an immediate scan
 4. Click "Full Report" to open the detailed dashboard
 
@@ -85,8 +87,8 @@ The extension evaluates multiple risk factors:
 
 The full dashboard provides:
 - Complete list of all scanned extensions
-- Individual risk scores and findings
-- Detailed breakdown of triggered rules
+- A verdict per extension, with the reasons for suspicion and what it can do
+- For known malware: why it is listed and what to do now, step by step
 - Extension metadata (version, permissions, install type)
 - Quick actions to disable, remove, dismiss, or allowlist risky extensions
 - One click to disable every known-malware extension at once
@@ -101,20 +103,28 @@ The full dashboard provides:
 
 #### Scoring System
 
-Each extension is evaluated against multiple rules:
+Findings add up to two separate scores. **Access** is the damage an extension could do; many honest extensions, such as password managers, need a lot of it. **Evidence** is any reason to suspect it. Access alone never raises a warning.
 
-| Rule Category | Max Score | Examples |
-|--------------|-----------|----------|
-| Blocklist | 100 | Known malicious extension ID |
-| Permissions | Variable | `cookies` (15pts), `webRequest` (15pts) |
-| Host Permissions | Variable | access to all sites, declared or not (30pts), sensitive domain (8pts each) |
-| Install Type | 25 | Sideloaded (25pts), developer mode (15pts) |
-| Metadata | Variable | Missing description (5pts), no homepage (5pts) |
+| Score | Rule | Examples |
+|-------|------|----------|
+| Access | Permissions | `cookies` (15), `webRequest` (15) |
+| Access | Host permissions | all sites, declared or not (30), sensitive domain (8 each) |
+| Evidence | Blocklist | known malicious extension ID |
+| Evidence | Impersonation | copies a known name (40), borrows one (20) |
+| Evidence | Recent changes | update gained access (20), new update source (20), renamed (5) |
+| Evidence | Install type | sideloaded (25), developer mode (15) |
+| Evidence | Metadata | non-standard update URL (15), missing description (5) |
 
-**Risk Thresholds:**
-- Red (High Risk): ≥70 points
-- Yellow (Medium Risk): 30-69 points
-- Green (Safe): <30 points
+| Verdict | Condition | Level |
+|---------|-----------|-------|
+| Known malware | on the blocklist | Red |
+| Dangerous | access ≥30 and evidence ≥40 | Red |
+| Caution | access ≥30 and evidence ≥15 | Yellow |
+| Review | evidence ≥20 | Yellow |
+| Powerful access | access ≥30 | Green |
+| No issues | otherwise | Green |
+
+`npm test` also measures these verdicts against real manifests of honest extensions and modeled attack patterns (`test/accuracy/`), including the patterns that metadata alone cannot catch.
 
 #### Blocklist Source
 
@@ -147,8 +157,12 @@ extension-scanner/
 │   │       ├── permissions.ts
 │   │       ├── host-permissions.ts
 │   │       ├── install-type.ts
-│   │       └── metadata.ts
+│   │       ├── metadata.ts
+│   │       ├── impersonation.ts
+│   │       └── recent-changes.ts
 │   ├── data/             # Blocklist & pattern data
+│   ├── history/          # Changes per extension over time
+│   ├── response/         # What to do after an infection
 │   ├── storage/          # Chrome storage helpers
 │   ├── alerts/           # Notification system
 │   └── shared/           # Types & constants
@@ -166,6 +180,10 @@ npm run dev
 
 # Production build
 npm run build
+
+# Type check and tests
+npm run typecheck
+npm test
 ```
 
 #### Adding New Rules
@@ -176,25 +194,18 @@ npm run build
    export interface ScoringRule {
      id: string;
      category: string;
-     evaluate(ext: chrome.management.ExtensionInfo): RuleResult[];
+     evaluate(ext: chrome.management.ExtensionInfo, context?: ScanContext): RuleResult[];
    }
    ```
 3. Export your rule from `src/scoring/rules/index.ts`
-4. Update thresholds in `src/shared/constants.ts` if needed
+4. Any category other than `permissions` and `host-permissions` counts as evidence
+5. Add a case to `test/accuracy/` and update thresholds in `src/shared/constants.ts` if needed
 
 See [CLAUDE.md](CLAUDE.md) for detailed architecture documentation.
 
 ### 🧪 Testing
 
-Currently manual testing is performed:
-
-1. Load the extension in Chrome
-2. Install test extensions (both safe and known malicious)
-3. Verify risk scores and classifications
-4. Check dashboard functionality
-5. Test notification system
-
-Automated testing suite planned for future releases.
+`npm test` runs the automated suite; CI prints the detection accuracy in the job summary. Before a release, also check in Chrome that the dashboard, popup and notifications work.
 
 ### 🤝 Contributing
 
@@ -220,12 +231,12 @@ This tool provides risk assessment based on heuristics and known malicious patte
 
 ### 📋 概要
 
-Extension Scannerは、インストールされているChrome拡張機能を分析し、潜在的な脅威を検出するセキュリティ重視の拡張機能です。高度なルールベースのスコアリングシステムを使用して、拡張機能の権限、メタデータ、ブロックリストのステータスを評価し、各拡張機能を安全、中リスク、または高リスクに分類します。
+Extension Scannerは、インストールされているChrome拡張機能を分析し、潜在的な脅威を検出するセキュリティ重視の拡張機能です。高度なルールベースのスコアリングシステムを使用して、拡張機能の権限、メタデータ、ブロックリストのステータスを評価し、「何ができるか」と「疑う理由があるか」を分けて判定します。
 
 ### ✨ 機能
 
 - 🔍 **自動スキャン**: 1時間ごとの定期スキャンで新しい脅威を検出
-- 🎯 **リスク分類**: 3段階のリスク評価システム（安全/中リスク/高リスク）
+- 🎯 **リスク分類**: 3段階のリスク評価システム（警告なし/中リスク/高リスク）
 - 📊 **リアルタイムダッシュボード**: サイバーパンクテーマの現代的なUIで詳細な脅威分析
 - 🚨 **脅威通知**: 高リスクの拡張機能が検出されたときにアラート
 - 🗂️ **ブロックリスト統合**: コミュニティが管理する悪意のある拡張機能データベースと同期
@@ -241,6 +252,8 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 3. **ホスト権限**: 広範なホストアクセスパターン（`<all_urls>`、`*://*/*`）のフラグ付け
 4. **インストールタイプ**: 未パッケージ/開発版拡張機能の識別
 5. **メタデータ品質**: 説明文、ホームページ、更新URLの存在確認
+6. **なりすまし**: 有名な拡張に似せた名前（見た目が似た文字を含む）
+7. **最近の変化**: 30日以内の更新で増えた権限、変わった更新元や名前
 
 ### 🚀 インストール方法
 
@@ -274,9 +287,9 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 
 1. ツールバーのExtension Scannerアイコンをクリック
 2. セキュリティステータスの概要を表示:
-   - 🔴 **高リスク**: スコア≥70（即座の対応を推奨）
-   - 🟡 **中リスク**: スコア30-69（確認を推奨）
-   - 🟢 **安全**: スコア<30
+   - 🔴 **高リスク**: 既知のマルウェア、または強い疑いと広い権限の組み合わせ（即座の対応を推奨）
+   - 🟡 **中リスク**: 疑う理由がある（確認を推奨）
+   - 🟢 **OK**: 疑う理由なし。権限が広いものは「Powerful access」と表示
 3. 「Scan Now」をクリックして即座にスキャンを実行
 4. 「Full Report」をクリックして詳細ダッシュボードを開く
 
@@ -284,8 +297,8 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 
 詳細ダッシュボードでは以下が提供されます：
 - スキャンされたすべての拡張機能の完全なリスト
-- 個別のリスクスコアと検出結果
-- トリガーされたルールの詳細な内訳
+- 拡張ごとの判定、疑う理由、できること
+- 既知のマルウェアの場合は、登録理由と今やるべき手順
 - 拡張機能のメタデータ（バージョン、権限、インストールタイプ）
 - リスクのある拡張機能を無効化・除外・許可リスト登録するクイックアクション
 
@@ -298,20 +311,28 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 
 #### スコアリングシステム
 
-各拡張機能は複数のルールに対して評価されます：
+検出結果は2つの点数に分けて合計します。**権限の強さ**は、悪用されたときの被害の大きさです。パスワード管理のような正直な拡張でも高くなります。**疑いの強さ**は、その拡張を疑う理由です。権限が強いだけでは警告しません。
 
-| ルールカテゴリ | 最大スコア | 例 |
-|--------------|-----------|---------|
-| ブロックリスト | 100 | 既知の悪意のある拡張機能ID |
-| 権限 | 可変 | `cookies` (15点), `webRequest` (15点) |
-| ホスト権限 | 可変 | 全サイトへのアクセス(宣言の有無を問わない) (30点), 機微なドメイン (各8点) |
-| インストールタイプ | 25 | サイドロード (25点), 開発版 (15点) |
-| メタデータ | 可変 | 説明文なし (5点), ホームページなし (5点) |
+| 点数 | ルール | 例 |
+|------|--------|----|
+| 権限 | 権限 | `cookies` (15), `webRequest` (15) |
+| 権限 | ホスト権限 | 全サイトへのアクセス、宣言の有無を問わない (30), 機微なドメイン (各8) |
+| 疑い | ブロックリスト | 既知の悪意のある拡張機能ID |
+| 疑い | なりすまし | 有名な名前のコピー (40), 名前の借用 (20) |
+| 疑い | 最近の変化 | 更新で権限が増えた (20), 更新元が変わった (20), 改名 (5) |
+| 疑い | インストールタイプ | サイドロード (25), 開発版 (15) |
+| 疑い | メタデータ | 標準外の更新URL (15), 説明文なし (5) |
 
-**リスク閾値:**
-- 赤（高リスク）: ≥70点
-- 黄（中リスク）: 30-69点
-- 緑（安全）: <30点
+| 判定 | 条件 | 色 |
+|------|------|----|
+| Known malware | ブロックリストに登録 | 赤 |
+| Dangerous | 権限≥30 かつ 疑い≥40 | 赤 |
+| Caution | 権限≥30 かつ 疑い≥15 | 黄 |
+| Review | 疑い≥20 | 黄 |
+| Powerful access | 権限≥30 | 緑 |
+| No issues | それ以外 | 緑 |
+
+`npm test`では、実在する拡張のマニフェストと攻撃パターンを使って判定の精度も測ります（`test/accuracy/`）。
 
 #### ブロックリストのソース
 

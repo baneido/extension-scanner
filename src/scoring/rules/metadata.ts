@@ -2,6 +2,14 @@ import { SUSPICIOUS_NAME_PATTERNS } from "../../data/suspicious-patterns";
 import type { ScoringRule } from "../types";
 import type { RuleResult } from "../../shared/types";
 
+const STORE_UPDATE_HOSTS = ["clients2.google.com", "edge.microsoft.com"];
+
+function isStoreUpdateUrl(url: string): boolean {
+  return (
+    URL.canParse(url) && STORE_UPDATE_HOSTS.includes(new URL(url).hostname)
+  );
+}
+
 export const metadataRule: ScoringRule = {
   id: "metadata",
   category: "metadata",
@@ -20,11 +28,12 @@ export const metadataRule: ScoringRule = {
       });
     }
 
-    // Non-standard update URL
+    // Non-standard update URL. Companies host their own extensions, so for
+    // policy installs it is expected.
     if (
       ext.updateUrl &&
-      !ext.updateUrl.includes("clients2.google.com") &&
-      !ext.updateUrl.includes("edge.microsoft.com")
+      ext.installType !== "admin" &&
+      !isStoreUpdateUrl(ext.updateUrl)
     ) {
       results.push({
         ruleId: "meta-custom-update-url",

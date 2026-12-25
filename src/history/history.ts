@@ -4,8 +4,8 @@ import type {
   ExtensionHistoryMap,
   ExtensionSnapshot,
   ScanResult,
-  ScoredExtension,
 } from "../shared/types";
+import type { InspectedExtension } from "../scoring/types";
 import {
   MAX_CHANGES_PER_EXTENSION,
   UNINSTALLED_HISTORY_TTL_MS,
@@ -13,7 +13,8 @@ import {
 
 /** A change worth interrupting the user for. */
 export interface ChangeAlert {
-  extension: ScoredExtension;
+  extensionId: string;
+  extensionName: string;
   reasons: string[];
 }
 
@@ -27,12 +28,12 @@ export interface ChangeAlert {
 export function updateHistory(
   history: ExtensionHistoryMap,
   previousScan: ScanResult | null,
-  scan: ScanResult,
+  extensions: InspectedExtension[],
+  now: number,
   uiLanguage: string
 ): { history: ExtensionHistoryMap; alerts: ChangeAlert[] } {
   const next: ExtensionHistoryMap = {};
   const alerts: ChangeAlert[] = [];
-  const now = scan.scannedAt;
 
   // Keep records of uninstalled extensions for a while: a reinstall should
   // still be compared with what was there before.
@@ -42,11 +43,11 @@ export function updateHistory(
     }
   }
 
-  for (const ext of scan.extensions) {
-    const record = next[ext.id] ?? seedFrom(previousScan, ext.id);
-    const snapshot = takeSnapshot(ext, uiLanguage);
+  for (const { info, allSitesAccess } of extensions) {
+    const record = next[info.id] ?? seedFrom(previousScan, info.id);
+    const snapshot = takeSnapshot(info, allSitesAccess, uiLanguage);
     if (!record) {
-      next[ext.id] = {
+      next[info.id] = {
         firstSeenAt: now,
         lastSeenAt: now,
         snapshot,
@@ -59,7 +60,7 @@ export function updateHistory(
     snapshot.allSitesAccess ??= record.snapshot.allSitesAccess;
 
     const change = diffSnapshots(record.snapshot, snapshot, now);
-    next[ext.id] = {
+    next[info.id] = {
       firstSeenAt: record.firstSeenAt,
       lastSeenAt: now,
       snapshot,
@@ -69,7 +70,13 @@ export function updateHistory(
     };
     if (change) {
       const reasons = alertReasons(change);
-      if (reasons.length > 0) alerts.push({ extension: ext, reasons });
+      if (reasons.length > 0) {
+        alerts.push({
+          extensionId: info.id,
+          extensionName: info.name,
+          reasons,
+        });
+      }
     }
   }
 
@@ -85,13 +92,17 @@ function seedFrom(
   return {
     firstSeenAt: scan.scannedAt,
     lastSeenAt: scan.scannedAt,
-    snapshot: takeSnapshot(ext, null),
+    snapshot: takeSnapshot(ext, ext.allSitesAccess, null),
     changes: [],
   };
 }
 
 function takeSnapshot(
-  ext: ScoredExtension,
+  ext: Pick<
+    chrome.management.ExtensionInfo,
+    "version" | "name" | "updateUrl" | "permissions" | "hostPermissions"
+  >,
+  allSitesAccess: boolean | undefined,
   uiLanguage: string | null
 ): ExtensionSnapshot {
   return {
@@ -99,9 +110,9 @@ function takeSnapshot(
     name: ext.name,
     uiLanguage,
     updateUrl: ext.updateUrl,
-    permissions: ext.permissions,
-    hostPermissions: ext.hostPermissions,
-    allSitesAccess: ext.allSitesAccess,
+    permissions: ext.permissions ?? [],
+    hostPermissions: ext.hostPermissions ?? [],
+    allSitesAccess,
   };
 }
 
@@ -155,9 +166,7 @@ export function diffSnapshots(
  */
 export function alertReasons(change: ExtensionChange): string[] {
   const reasons: string[] = [];
-  // Access gained without a version change is an optional permission the user
-  // just granted in Chrome's own prompt, not something an update slipped in.
-  if (change.fromVersion !== change.toVersion) {
+  if (gainedAccessInUpdate(change)) {
     if (change.gainedAllSites) {
       reasons.push("can now read and change data on all websites");
     } else if (change.addedHosts.length > 0) {
@@ -174,6 +183,19 @@ export function alertReasons(change: ExtensionChange): string[] {
     reasons.push(`was renamed from "${change.renamedFrom}"`);
   }
   return reasons;
+}
+
+/**
+ * Access gained without a version change is an optional permission the user
+ * just granted in Chrome's own prompt, not something an update slipped in.
+ */
+export function gainedAccessInUpdate(change: ExtensionChange): boolean {
+  return (
+    change.fromVersion !== change.toVersion &&
+    (change.gainedAllSites ||
+      change.addedHosts.length > 0 ||
+      change.addedPermissions.length > 0)
+  );
 }
 
 function summarize(items: string[]): string {

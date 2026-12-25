@@ -20,7 +20,9 @@ function scored(over: Partial<ScoredExtension>): ScoredExtension {
     hostPermissions: [],
     icons: [],
     mayDisable: true,
-    totalScore: 80,
+    accessScore: 0,
+    evidenceScore: 80,
+    verdict: "dangerous",
     riskLevel: "red",
     ruleResults: [],
     scannedAt: 0,
@@ -66,8 +68,8 @@ describe("notifyNewThreats", () => {
   });
 
   it("Debt Map A-7: notifies an escalation of an existing extension (yellow -> red)", async () => {
-    const prev = result([scored({ id: "keep", riskLevel: "yellow", totalScore: 40 })]);
-    const curr = result([scored({ id: "keep", riskLevel: "red", totalScore: 80 })]);
+    const prev = result([scored({ id: "keep", riskLevel: "yellow" })]);
+    const curr = result([scored({ id: "keep", riskLevel: "red" })]);
     await notifyNewThreats(prev, curr);
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy.mock.calls[0][0]).toBe("escalation-keep");
@@ -82,8 +84,8 @@ describe("notifyNewThreats", () => {
 
   it("notifies an escalation even when the extension is allowlisted (state changed)", async () => {
     installChrome({ customAllowlist: ["esc"] });
-    const prev = result([scored({ id: "esc", riskLevel: "yellow", totalScore: 35 })]);
-    const curr = result([scored({ id: "esc", riskLevel: "red", totalScore: 75 })]);
+    const prev = result([scored({ id: "esc", riskLevel: "yellow" })]);
+    const curr = result([scored({ id: "esc", riskLevel: "red" })]);
     await notifyNewThreats(prev, curr);
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy.mock.calls[0][0]).toBe("escalation-esc");
@@ -112,13 +114,12 @@ describe("notifyNewThreats", () => {
     // red -> red transition: risk level is unchanged, so this only notifies
     // because newly-blocklisted is treated as its own escalation signal.
     const prev = result([
-      scored({ id: "x", riskLevel: "red", totalScore: 75, ruleResults: [] }),
+      scored({ id: "x", riskLevel: "red", ruleResults: [] }),
     ]);
     const curr = result([
       scored({
         id: "x",
         riskLevel: "red",
-        totalScore: 100,
         ruleResults: [blocklistMatch],
       }),
     ]);
@@ -129,7 +130,7 @@ describe("notifyNewThreats", () => {
 
   it("does not notify for a new yellow extension under default prefs", async () => {
     const prev = result([]);
-    const curr = result([scored({ id: "y1", riskLevel: "yellow", totalScore: 40 })]);
+    const curr = result([scored({ id: "y1", riskLevel: "yellow" })]);
     await notifyNewThreats(prev, curr);
     expect(createSpy).not.toHaveBeenCalled();
   });
@@ -137,7 +138,7 @@ describe("notifyNewThreats", () => {
   it("notifies for a new yellow extension when notifyOnNewYellowExtension is enabled", async () => {
     installChrome({ notifyOnNewYellowExtension: true });
     const prev = result([]);
-    const curr = result([scored({ id: "y2", riskLevel: "yellow", totalScore: 40 })]);
+    const curr = result([scored({ id: "y2", riskLevel: "yellow" })]);
     await notifyNewThreats(prev, curr);
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(createSpy.mock.calls[0][0]).toBe("warning-y2");
@@ -187,7 +188,7 @@ describe("notifyNewThreats", () => {
 });
 
 describe("notifyChanges", () => {
-  const alerts = [{ extension: scored({ id: "c" }), reasons: ["was renamed"] }];
+  const alerts = [{ extensionId: "c", extensionName: "Ext", reasons: ["was renamed"] }];
 
   it("notifies by default and honors the preference", async () => {
     installChrome();

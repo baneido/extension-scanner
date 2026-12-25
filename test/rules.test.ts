@@ -5,6 +5,9 @@ import { permissionsRule } from "../src/scoring/rules/permissions";
 import { hostPermissionsRule } from "../src/scoring/rules/host-permissions";
 import { installTypeRule } from "../src/scoring/rules/install-type";
 import { metadataRule } from "../src/scoring/rules/metadata";
+import { impersonationRule } from "../src/scoring/rules/impersonation";
+import { recentChangesRule } from "../src/scoring/rules/recent-changes";
+import { KNOWN_EXTENSIONS } from "../src/data/known-extensions";
 
 // These tests pin CURRENT behavior (characterization). They are the safety net
 // for later phases — they must keep passing unchanged through Phases 3 and 5.
@@ -290,6 +293,15 @@ describe("installTypeRule", () => {
 });
 
 describe("metadataRule", () => {
+  it.each([
+    ["https://evil.example/?clients2.google.com", "normal", 15],
+    ["https://clients2.google.com/service/update2/crx", "normal", 0],
+    ["https://extensions.corp.example/update.xml", "admin", 0],
+  ] as const)("scores update URL %s on a %s install", (updateUrl, installType, score) => {
+    const results = metadataRule.evaluate(makeExt({ updateUrl, installType }));
+    expect(results.reduce((sum, r) => sum + r.score, 0)).toBe(score);
+  });
+
   it("returns nothing for a well-formed normal extension", () => {
     expect(metadataRule.evaluate(makeExt())).toEqual([]);
   });
@@ -391,5 +403,71 @@ describe("hostPermissionsRule: access not visible in hostPermissions", () => {
   it("adds nothing when access is limited or unknown", () => {
     expect(hostPermissionsRule.evaluate(makeExt(), { allSitesAccess: false })).toEqual([]);
     expect(hostPermissionsRule.evaluate(makeExt(), {})).toEqual([]);
+  });
+});
+
+describe("impersonationRule", () => {
+  const match = (over: Partial<chrome.management.ExtensionInfo>) =>
+    impersonationRule.evaluate(makeExt(over))[0]?.ruleId ?? null;
+
+  it("never accuses the genuine extensions", () => {
+    for (const { name, ids } of KNOWN_EXTENSIONS) {
+      for (const id of ids) expect(match({ id, name })).toBeNull();
+    }
+  });
+
+  // All of these but the last two are names from the real blocklist.
+  it.each([
+    ["Dark Theme - Dark Reader for Chrome", "impersonation-same-name"],
+    ["Metamask Tracker Wallet", "impersonation-borrows-name"],
+    ["меTамаSк Dashboard", "impersonation-borrows-name"],
+    ["Bitwarden - Free Password Manager", "impersonation-same-name"],
+    ["Metamaask Wallet", "impersonation-same-name"],
+  ])("flags %s", (name, ruleId) => {
+    expect(match({ name })).toBe(ruleId);
+  });
+
+  it.each([
+    "Dark Mode",
+    "Reader View",
+    "Stylus",
+    "React Context Developer Tools",
+    "Dark Reader Mode Switcher for Kindle",
+    "",
+  ])("leaves %j alone", (name) => {
+    expect(match({ name })).toBeNull();
+  });
+
+  it("trusts enterprise installs", () => {
+    expect(match({ name: "Bitwarden", installType: "admin" })).toBeNull();
+  });
+});
+
+describe("recentChangesRule", () => {
+  const base = {
+    at: 0,
+    fromVersion: "1",
+    toVersion: "2",
+    addedPermissions: [],
+    removedPermissions: [],
+    addedHosts: [],
+    removedHosts: [],
+    gainedAllSites: false,
+  };
+  const ids = (change: object) =>
+    recentChangesRule
+      .evaluate(makeExt(), { recentChanges: [{ ...base, ...change }] })
+      .map((r) => r.ruleId);
+
+  it("reports gained access, a new update source and a rename", () => {
+    expect(ids({ gainedAllSites: true })).toEqual(["change-gained-access"]);
+    expect(ids({ updateUrlTo: "https://x" })).toEqual(["change-update-source"]);
+    expect(ids({ renamedTo: "New" })).toEqual(["change-renamed"]);
+  });
+
+  it("ignores version bumps and permissions the user granted", () => {
+    expect(ids({})).toEqual([]);
+    expect(ids({ toVersion: "1", addedPermissions: ["tabs"] })).toEqual([]);
+    expect(recentChangesRule.evaluate(makeExt())).toEqual([]);
   });
 });

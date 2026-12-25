@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { SCAN_RESULT_SCHEMA_VERSION } from "../src/shared/constants";
 import { saveScanResult, loadScanResult } from "../src/storage/store";
 import type { ScanResult } from "../src/shared/types";
 
@@ -37,7 +38,7 @@ describe("scan result storage", () => {
     await saveScanResult(sample);
     const loaded = await loadScanResult();
     expect(loaded).toMatchObject(sample);
-    expect(loaded?.schemaVersion).toBe(1);
+    expect(loaded?.schemaVersion).toBe(SCAN_RESULT_SCHEMA_VERSION);
   });
 
   it("accepts legacy data without schemaVersion (current shape stays valid)", async () => {
@@ -50,6 +51,30 @@ describe("scan result storage", () => {
     expect(loaded).not.toBeNull();
     expect(loaded?.scannedAt).toBe(5);
     expect(loaded?.schemaVersion).toBeUndefined();
+  });
+
+  it("gives results from before verdicts existed the nearest verdict", async () => {
+    const legacy = (riskLevel: string, ruleId: string) => ({
+      riskLevel,
+      totalScore: 80,
+      ruleResults: [{ ruleId }],
+    });
+    store["lastScanResult"] = {
+      ...sample,
+      extensions: [
+        legacy("red", "blocklist-match"),
+        legacy("red", "perm-cookies"),
+        legacy("yellow", "perm-tabs"),
+        legacy("green", "perm-idle"),
+      ],
+    };
+    const loaded = await loadScanResult();
+    expect(loaded?.extensions.map((e) => e.verdict)).toEqual([
+      "malware",
+      "dangerous",
+      "review",
+      "ok",
+    ]);
   });
 
   it("discards malformed data (extensions not an array)", async () => {

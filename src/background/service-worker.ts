@@ -1,4 +1,4 @@
-import { runFullScan } from "../scoring/engine";
+import { inspectInstalled, scoreAll } from "../scoring/engine";
 import { setBlocklistData } from "../scoring/rules/blocklist";
 import {
   getBlocklist,
@@ -16,6 +16,8 @@ import {
   notifyNewThreats,
   notifyChanges,
 } from "../alerts/notifier";
+import { isBlocklisted } from "../scoring/classification";
+import { updateThreatDetails } from "../data/threat-details";
 import { updateHistory } from "../history/history";
 import {
   SCAN_INTERVAL_MINUTES,
@@ -225,20 +227,29 @@ async function doScan(): Promise<void> {
   // serves the cache when fresh, so this is a storage read, not a refetch.
   await initBlocklist();
   const previousResult = await loadScanResult();
-  const newResult = await runFullScan();
-  await saveScanResult(newResult);
-  await updateBadge(newResult.summary);
+  const installed = await inspectInstalled();
+  const now = Date.now();
 
+  // History first: what an update just changed is evidence for the score.
   const { history, alerts } = updateHistory(
     await loadHistory(),
     previousResult,
-    newResult,
+    installed,
+    now,
     chrome.i18n.getUILanguage()
   );
   await saveHistory(history);
 
+  const newResult = scoreAll(installed, history, now);
+  await saveScanResult(newResult);
+  await updateBadge(newResult.summary);
+
   const alreadyNotified = await notifyNewThreats(previousResult, newResult);
   await notifyChanges(
-    alerts.filter((alert) => !alreadyNotified.has(alert.extension.id))
+    alerts.filter((alert) => !alreadyNotified.has(alert.extensionId))
+  );
+
+  await updateThreatDetails(
+    newResult.extensions.filter(isBlocklisted).map((ext) => ext.id)
   );
 }

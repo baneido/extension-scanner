@@ -1,22 +1,21 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { makeExt } from "./fixtures";
-import { scoreExtension } from "../src/scoring/engine";
+import { scoreAll, scoreExtension } from "../src/scoring/engine";
 import { setBlocklistData } from "../src/scoring/rules/blocklist";
+import { RECENT_CHANGE_MS } from "../src/shared/constants";
+import type { ExtensionHistoryMap } from "../src/shared/types";
 
-// Characterization of scoreExtension's aggregate score and risk classification.
-// Risk thresholds (constants.ts): green < 30, yellow 30-69, red >= 70.
+// Verdicts from the combination of access and evidence (constants.ts).
 
 describe("scoreExtension", () => {
   beforeEach(() => {
-    // Clear the blocklist so it contributes 0 to these score totals.
     setBlocklistData(new Map());
   });
 
-  it("classifies a clean normal extension as green with score 0", () => {
+  it("finds nothing on a clean extension", () => {
     const scored = scoreExtension(makeExt());
-    expect(scored.totalScore).toBe(0);
-    expect(scored.riskLevel).toBe("green");
-    expect(Array.isArray(scored.ruleResults)).toBe(true);
+    expect(scored).toMatchObject({ verdict: "ok", riskLevel: "green" });
+    expect(scored.ruleResults).toEqual([]);
   });
 
   it("copies through extension metadata and maps icons", () => {
@@ -36,48 +35,88 @@ describe("scoreExtension", () => {
     ]);
   });
 
-  // Exact boundary fixtures (score noted alongside each).
-  it("score 29 (tabs+history+webNavigation) is green", () => {
-    const scored = scoreExtension(
-      makeExt({ permissions: ["tabs", "history", "webNavigation"] })
-    );
-    expect(scored.totalScore).toBe(29);
-    expect(scored.riskLevel).toBe("green");
-  });
+  // Broad access starts at 30 points; evidence needs 15/40 with it, 20 without.
+  const broad = { hostPermissions: ["<all_urls>"] };
 
-  it("score 30 (cookies+history+unlimitedStorage) is yellow", () => {
-    const scored = scoreExtension(
-      makeExt({ permissions: ["cookies", "history", "unlimitedStorage"] })
-    );
-    expect(scored.totalScore).toBe(30);
-    expect(scored.riskLevel).toBe("yellow");
-  });
-
-  it("score 69 (cookies+webRequest+history+webNavigation incl. combo) is yellow", () => {
+  it("does not warn about powerful access alone, however broad", () => {
     const scored = scoreExtension(
       makeExt({
-        permissions: ["cookies", "webRequest", "history", "webNavigation"],
+        ...broad,
+        permissions: ["cookies", "webRequest", "history", "debugger"],
       })
     );
-    expect(scored.totalScore).toBe(69);
-    expect(scored.riskLevel).toBe("yellow");
+    expect(scored.accessScore).toBeGreaterThan(100);
+    expect(scored.evidenceScore).toBe(0);
+    expect(scored).toMatchObject({ verdict: "powerful", riskLevel: "green" });
   });
 
-  it("score 70 (previous set + idle) is red", () => {
+  it.each([
+    ["ok", {}, { homepageUrl: "" }],
+    ["powerful", broad, { homepageUrl: "" }],
+    ["caution", broad, { installType: "development" }],
+    ["review", {}, { installType: "sideload" }],
+    ["caution", broad, { installType: "sideload" }],
+    ["dangerous", broad, { installType: "sideload", updateUrl: "https://x.example/u" }],
+    ["review", {}, { installType: "sideload", updateUrl: "https://x.example/u" }],
+  ] as const)("%s: access %j with evidence %j", (verdict, access, evidence) => {
     const scored = scoreExtension(
-      makeExt({
-        permissions: ["cookies", "webRequest", "history", "webNavigation", "idle"],
-      })
+      makeExt({ ...access, ...evidence } as Partial<chrome.management.ExtensionInfo>)
     );
-    expect(scored.totalScore).toBe(70);
-    expect(scored.riskLevel).toBe("red");
+    expect(scored.verdict).toBe(verdict);
   });
 
-  it("adds the 100-point blocklist hit to the total", () => {
+  it("calls a blocklisted extension malware whatever its access", () => {
     const id = "blockedblockedblockedblockedbloc";
     setBlocklistData(new Map([[id, { reason: "bad", source: "test" }]]));
     const scored = scoreExtension(makeExt({ id }));
-    expect(scored.totalScore).toBe(100);
-    expect(scored.riskLevel).toBe("red");
+    expect(scored).toMatchObject({ verdict: "malware", riskLevel: "red" });
+  });
+});
+
+describe("scoreAll", () => {
+  const change = {
+    fromVersion: "1",
+    toVersion: "2",
+    addedPermissions: ["cookies"],
+    removedPermissions: [],
+    addedHosts: [],
+    removedHosts: [],
+    gainedAllSites: false,
+  };
+  const historyWithChangeAt = (at: number): ExtensionHistoryMap => ({
+    [makeExt().id]: {
+      firstSeenAt: 0,
+      lastSeenAt: 0,
+      snapshot: {
+        version: "2",
+        name: "",
+        uiLanguage: null,
+        permissions: [],
+        hostPermissions: [],
+      },
+      changes: [{ at, ...change }],
+    },
+  });
+
+  it("counts access gained in an update as evidence, for a while", () => {
+    const now = RECENT_CHANGE_MS * 2;
+    const verdictAt = (at: number) =>
+      scoreAll([{ info: makeExt() }], historyWithChangeAt(at), now)
+        .extensions[0]?.verdict;
+    expect(verdictAt(now - 1)).toBe("review");
+    expect(verdictAt(now - RECENT_CHANGE_MS - 1)).toBe("ok");
+  });
+
+  it("puts the worst verdict first and counts risk levels", () => {
+    const result = scoreAll(
+      [
+        { info: makeExt({ id: "a" }) },
+        { info: makeExt({ id: "b", installType: "sideload" }) },
+      ],
+      {},
+      1
+    );
+    expect(result.extensions.map((e) => e.id)).toEqual(["b", "a"]);
+    expect(result.summary).toEqual({ total: 2, red: 0, yellow: 1, green: 1 });
   });
 });

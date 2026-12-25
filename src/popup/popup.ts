@@ -4,7 +4,11 @@ import {
   type ScanResultResponse,
   type BlocklistStatusResponse,
 } from "../shared/messages";
-import { isBlocklisted } from "../scoring/classification";
+import {
+  isAccessFinding,
+  isBlocklisted,
+  verdictLabel,
+} from "../scoring/classification";
 import { loadPreferences } from "../storage/store";
 import {
   timeAgo,
@@ -82,7 +86,7 @@ function renderScanResult(result: ScanResultResponse): void {
   if (threats.length === 0) {
     threatsEl.innerHTML = `
       <div class="empty-state" role="status">
-        <span>All extensions are safe</span>
+        <span>No threats found</span>
       </div>
     `;
     return;
@@ -121,21 +125,23 @@ function renderThreatItem(ext: ScoredExtension): string {
     ? `<img class="threat-icon" src="${escapeHtml(iconUrl)}" alt="${escapeHtml(ext.name)} icon" />`
     : `<div class="threat-icon"></div>`;
 
-  const riskLevelText = ext.riskLevel === "red" ? "High Risk" : "Medium Risk";
-  const findingsText = ext.ruleResults.length === 1 ? "finding" : "findings";
+  const label = verdictLabel(ext.verdict);
+  const reason = ext.ruleResults
+    .filter((r) => !isAccessFinding(r))
+    .sort((a, b) => b.score - a.score)[0];
 
   return `
     <div class="threat-item ${ext.riskLevel}"
          role="button"
          tabindex="0"
          data-extension-id="${escapeHtml(ext.id)}"
-         aria-label="${escapeHtml(ext.name)}, ${riskLevelText}, Score ${ext.totalScore}">
+         aria-label="${escapeHtml(ext.name)}, ${label}">
       ${iconHtml}
       <div class="threat-info">
         <div class="threat-name">${escapeHtml(ext.name)}</div>
         <div class="threat-score">
-          Score: <span class="threat-score-value ${ext.riskLevel}">${ext.totalScore}</span>
-          · ${ext.ruleResults.length} ${findingsText}
+          <span class="threat-score-value ${ext.riskLevel}">${label}</span>
+          ${reason ? `· ${escapeHtml(reason.description)}` : ""}
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@ import {
   STORAGE_KEYS,
   SCAN_RESULT_SCHEMA_VERSION,
 } from "../shared/constants";
+import { isBlocklisted } from "../scoring/classification";
 import type {
   ExtensionHistoryMap,
   ScanResult,
@@ -31,7 +32,26 @@ export async function loadScanResult(): Promise<ScanResult | null> {
   // Validate by shape rather than version equality, so results written by the
   // current code (which now carry schemaVersion) AND legacy results (which do
   // not) both load, while genuinely malformed data is discarded (Debt Map D-4).
-  return isValidScanResult(raw) ? raw : null;
+  return isValidScanResult(raw) ? withVerdicts(raw) : null;
+}
+
+/**
+ * Results from before verdicts existed carry only a risk level. Give them the
+ * nearest verdict so they can be shown until the next scan replaces them.
+ */
+function withVerdicts(result: ScanResult): ScanResult {
+  const fallback = { red: "dangerous", yellow: "review", green: "ok" } as const;
+  return {
+    ...result,
+    extensions: result.extensions.map((ext) => ({
+      ...ext,
+      verdict:
+        ext.verdict ??
+        (isBlocklisted(ext) ? "malware" : fallback[ext.riskLevel]),
+      accessScore: ext.accessScore ?? 0,
+      evidenceScore: ext.evidenceScore ?? 0,
+    })),
+  };
 }
 
 function isValidScanResult(value: unknown): value is ScanResult {
