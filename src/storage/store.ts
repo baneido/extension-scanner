@@ -2,12 +2,17 @@ import {
   STORAGE_KEYS,
   SCAN_RESULT_SCHEMA_VERSION,
 } from "../shared/constants";
-import type { ScanResult, UserPreferences } from "../shared/types";
+import type {
+  ExtensionHistoryMap,
+  ScanResult,
+  UserPreferences,
+} from "../shared/types";
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   scanIntervalMinutes: 60,
   notifyOnNewRedExtension: true,
   notifyOnNewYellowExtension: false,
+  notifyOnExtensionChange: true,
   dismissedExtensionIds: [],
   customAllowlist: [],
 };
@@ -43,6 +48,18 @@ function isValidScanResult(value: unknown): value is ScanResult {
     typeof s["yellow"] === "number" &&
     typeof s["green"] === "number"
   );
+}
+
+export async function loadHistory(): Promise<ExtensionHistoryMap> {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.EXTENSION_HISTORY);
+  return (
+    (data[STORAGE_KEYS.EXTENSION_HISTORY] as ExtensionHistoryMap | undefined) ??
+    {}
+  );
+}
+
+export async function saveHistory(history: ExtensionHistoryMap): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.EXTENSION_HISTORY]: history });
 }
 
 export async function loadPreferences(): Promise<UserPreferences> {

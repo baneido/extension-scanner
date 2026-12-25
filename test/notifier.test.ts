@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { notifyNewThreats } from "../src/alerts/notifier";
+import { notifyChanges, notifyNewThreats } from "../src/alerts/notifier";
 import type { ScanResult, ScoredExtension } from "../src/shared/types";
 
 // Characterization of notifyNewThreats. Pins the CURRENT id-only diff behavior
@@ -156,6 +156,45 @@ describe("notifyNewThreats", () => {
     const prev = result([]);
     const curr = result([scored({ id: "a1", riskLevel: "red" })]);
     await notifyNewThreats(prev, curr);
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  const malware = (id: string, over: Partial<ScoredExtension> = {}) =>
+    scored({ id, ruleResults: [blocklistMatch], ...over });
+
+  it("first scan: reports known malware that was already installed, nothing else", async () => {
+    const notified = await notifyNewThreats(
+      null,
+      result([malware("bad"), scored({ id: "merely-red" })])
+    );
+    expect(createSpy.mock.calls.map((c) => c[0])).toEqual(["blocklist-bad"]);
+    expect([...notified]).toEqual(["bad"]);
+  });
+
+  it("first scan: several malware hits share one notification", async () => {
+    await notifyNewThreats(null, result([malware("a"), malware("b")]));
+    expect(createSpy.mock.calls.map((c) => c[0])).toEqual(["blocklist-initial"]);
+  });
+
+  it("notifies when known malware is turned back on, but not when turned off", async () => {
+    const on = result([malware("bad")]);
+    const off = result([malware("bad", { enabled: false })]);
+    await notifyNewThreats(on, off);
+    expect(createSpy).not.toHaveBeenCalled();
+    await notifyNewThreats(off, on);
+    expect(createSpy.mock.calls[0][1].title).toBe("Known Malware Re-enabled");
+  });
+});
+
+describe("notifyChanges", () => {
+  const alerts = [{ extension: scored({ id: "c" }), reasons: ["was renamed"] }];
+
+  it("notifies by default and honors the preference", async () => {
+    installChrome();
+    await notifyChanges(alerts);
+    expect(createSpy.mock.calls[0][0]).toBe("change-c");
+    installChrome({ notifyOnExtensionChange: false });
+    await notifyChanges(alerts);
     expect(createSpy).not.toHaveBeenCalled();
   });
 });

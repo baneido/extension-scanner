@@ -30,8 +30,12 @@ const SENSITIVE_DOMAINS = [
 // "bankofamerica" (label starts with "bank") hits but "burbankca" does not.
 const SENSITIVE_LABEL_TOKENS = ["bank", "crypto"];
 
+// Exactly the yellow threshold: an extension that can read and change every
+// page deserves a review even when it asks for nothing else.
+const ALL_SITES_SCORE = 30;
+
 const SENSITIVE_PER_HOST = 8;
-// Strictly below the <all_urls> score (25) so that broad all-sites access
+// Strictly below ALL_SITES_SCORE so that broad all-sites access
 // always dominates narrowly-scoped sensitive access (least-privilege ordering).
 const SENSITIVE_CAP = 24;
 
@@ -67,11 +71,9 @@ export const hostPermissionsRule: ScoringRule = {
   id: "host-permissions",
   category: "host-permissions",
 
-  evaluate(ext): RuleResult[] {
+  evaluate(ext, context): RuleResult[] {
     const results: RuleResult[] = [];
     const hosts = ext.hostPermissions ?? [];
-
-    if (hosts.length === 0) return results;
 
     // Check for wildcard all-sites access
     const hasAllUrls = hosts.some((h) => ALL_URLS_PATTERNS.includes(h));
@@ -80,7 +82,17 @@ export const hostPermissionsRule: ScoringRule = {
         ruleId: "host-all-urls",
         category: "host-permissions",
         description: "Requests access to all websites",
-        score: 25,
+        score: ALL_SITES_SCORE,
+        severity: "critical",
+      });
+    } else if (context?.allSitesAccess) {
+      // Same reach, but not visible in hostPermissions.
+      results.push({
+        ruleId: "host-all-urls-indirect",
+        category: "host-permissions",
+        description:
+          "Can read and change data on all websites through content scripts or another permission",
+        score: ALL_SITES_SCORE,
         severity: "critical",
       });
     }

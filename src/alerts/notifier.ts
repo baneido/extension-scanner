@@ -1,6 +1,7 @@
 import type { ScanResult, ScoredExtension } from "../shared/types";
 import { loadPreferences } from "../storage/store";
 import { isBlocklisted, riskOrdinal } from "../scoring/classification";
+import type { ChangeAlert } from "../history/history";
 
 /**
  * Create a notification, logging failures instead of leaving the promise
@@ -30,11 +31,22 @@ export async function updateBadge(
   }
 }
 
+/**
+ * Notify about threats that are new or worse than in the previous scan.
+ * Returns the ids of the extensions the user was notified about.
+ */
 export async function notifyNewThreats(
-  previous: ScanResult,
+  previous: ScanResult | null,
   current: ScanResult
-): Promise<void> {
+): Promise<Set<string>> {
   const prefs = await loadPreferences();
+  if (!previous) {
+    return prefs.notifyOnNewRedExtension
+      ? notifyInitialMalware(current)
+      : new Set();
+  }
+
+  const notified = new Set<string>();
   const previousById = new Map(previous.extensions.map((e) => [e.id, e]));
 
   for (const ext of current.extensions) {
@@ -49,6 +61,8 @@ export async function notifyNewThreats(
     const nowBlocklisted = isBlocklisted(ext);
     const newlyBlocklisted =
       nowBlocklisted && !(prev !== undefined && isBlocklisted(prev));
+    const malwareReenabled =
+      nowBlocklisted && ext.enabled && prev !== undefined && !prev.enabled;
 
     // Notify on first sight, when the risk LEVEL worsened, or when the
     // extension just landed on the blocklist. The blocklist transition is a
@@ -59,7 +73,8 @@ export async function notifyNewThreats(
     const worsened =
       firstSeen ||
       riskOrdinal(ext.riskLevel) > riskOrdinal(prev.riskLevel) ||
-      newlyBlocklisted;
+      newlyBlocklisted ||
+      malwareReenabled;
     if (!worsened) continue;
 
     // Known-malware always notifies, bypassing any dismiss/allowlist entry —
@@ -77,12 +92,61 @@ export async function notifyNewThreats(
       ? "blocklisted"
       : firstSeen
         ? "first-seen"
-        : "escalation";
+        : malwareReenabled
+          ? "malware-reenabled"
+          : "escalation";
     notifyThreat(ext, kind, prev);
+    notified.add(ext.id);
+  }
+  return notified;
+}
+
+/**
+ * On the first scan everything is new, so only known malware is worth an alert:
+ * it was there before we were. Several at once share a single notification.
+ */
+function notifyInitialMalware(current: ScanResult): Set<string> {
+  const malware = current.extensions.filter(isBlocklisted);
+  if (malware.length === 1) {
+    notifyThreat(malware[0]!, "blocklisted", undefined);
+  } else if (malware.length > 1) {
+    createNotification("blocklist-initial", {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
+      title: "Known Malware Found",
+      message: `${malware.length} installed extensions are on the known-malware blocklist. Click to review and disable them.`,
+      priority: 2,
+    });
+  }
+  return new Set(malware.map((ext) => ext.id));
+}
+
+/**
+ * Notify about suspicious changes to installed extensions. Like a risk
+ * escalation, a change is reported even for allowlisted or dismissed
+ * extensions: what the user approved is no longer what is installed.
+ */
+export async function notifyChanges(alerts: ChangeAlert[]): Promise<void> {
+  if (alerts.length === 0) return;
+  const prefs = await loadPreferences();
+  if (!prefs.notifyOnExtensionChange) return;
+
+  for (const { extension, reasons } of alerts) {
+    createNotification(`change-${extension.id}`, {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
+      title: "Installed Extension Changed",
+      message: `"${extension.name}" ${reasons.join("; ")}. Click to review.`,
+      priority: 1,
+    });
   }
 }
 
-type ThreatKind = "first-seen" | "escalation" | "blocklisted";
+type ThreatKind =
+  | "first-seen"
+  | "escalation"
+  | "blocklisted"
+  | "malware-reenabled";
 
 function notifyThreat(
   ext: ScoredExtension,
@@ -97,6 +161,17 @@ function notifyThreat(
       iconUrl,
       title: "Known Malware Confirmed",
       message: `"${ext.name}" is on the known-malware blocklist (Score: ${ext.totalScore}). Click to review.`,
+      priority: 2,
+    });
+    return;
+  }
+
+  if (kind === "malware-reenabled") {
+    createNotification(`blocklist-${ext.id}`, {
+      type: "basic",
+      iconUrl,
+      title: "Known Malware Re-enabled",
+      message: `"${ext.name}" is on the known-malware blocklist and has been turned back on. Click to review.`,
       priority: 2,
     });
     return;

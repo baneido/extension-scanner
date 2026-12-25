@@ -5,8 +5,18 @@ import {
   refreshBlocklist,
   getBlocklistStatus,
 } from "../data/blocklist-fetcher";
-import { saveScanResult, loadScanResult } from "../storage/store";
-import { updateBadge, notifyNewThreats } from "../alerts/notifier";
+import {
+  saveScanResult,
+  loadScanResult,
+  loadHistory,
+  saveHistory,
+} from "../storage/store";
+import {
+  updateBadge,
+  notifyNewThreats,
+  notifyChanges,
+} from "../alerts/notifier";
+import { updateHistory } from "../history/history";
 import {
   SCAN_INTERVAL_MINUTES,
   BLOCKLIST_UPDATE_INTERVAL_MINUTES,
@@ -174,19 +184,37 @@ async function ensureAlarms(): Promise<void> {
 }
 
 let scanInFlight: Promise<void> | null = null;
+let rescanRequested = false;
 
 /**
  * Run a full scan, coalescing concurrent callers. Overlapping management/alarm
  * events and the dashboard's post-disable rescan would otherwise launch
  * parallel scans that race on the saved result and duplicate notifications
- * (Debt Map A-6). While one scan runs, additional callers join it.
+ * (Debt Map A-6). While one scan runs, additional callers join it, and it runs
+ * once more before finishing: it may have read the extension list before the
+ * change that triggered the new request (an update fires onDisabled and then
+ * onInstalled).
  */
 function performScan(): Promise<void> {
-  if (scanInFlight) return scanInFlight;
-  scanInFlight = doScan().finally(() => {
-    scanInFlight = null;
-  });
+  if (scanInFlight) {
+    rescanRequested = true;
+    return scanInFlight;
+  }
+  scanInFlight = scanUntilSettled();
   return scanInFlight;
+}
+
+async function scanUntilSettled(): Promise<void> {
+  try {
+    do {
+      rescanRequested = false;
+      await doScan();
+    } while (rescanRequested);
+  } finally {
+    // Cleared in the same tick as the loop's last check, so no request can
+    // fall between the two.
+    scanInFlight = null;
+  }
 }
 
 async function doScan(): Promise<void> {
@@ -200,7 +228,17 @@ async function doScan(): Promise<void> {
   const newResult = await runFullScan();
   await saveScanResult(newResult);
   await updateBadge(newResult.summary);
-  if (previousResult) {
-    await notifyNewThreats(previousResult, newResult);
-  }
+
+  const { history, alerts } = updateHistory(
+    await loadHistory(),
+    previousResult,
+    newResult,
+    chrome.i18n.getUILanguage()
+  );
+  await saveHistory(history);
+
+  const alreadyNotified = await notifyNewThreats(previousResult, newResult);
+  await notifyChanges(
+    alerts.filter((alert) => !alreadyNotified.has(alert.extension.id))
+  );
 }

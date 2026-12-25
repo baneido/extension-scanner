@@ -1,0 +1,28 @@
+name: Check blocklist feed
+
+# Daily check that the live chrome-mal-ids feed is still usable by the code on
+# main, using the extension's own parser and limits. A failure here means
+# installs have stopped receiving new blocklist entries.
+
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        with:
+          node-version: '22'
+
+      - name: Check the live feed
+        run: npm run check-blocklist

@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { isBlocklistStale } from "../src/shared/utils";
+import { blocklistProblem } from "../src/shared/utils";
 import { getBlocklistStatus } from "../src/data/blocklist-fetcher";
-import { BLOCKLIST_STALE_AFTER_MS } from "../src/shared/constants";
+import {
+  BLOCKLIST_SOURCE_STALE_AFTER_MS,
+  BLOCKLIST_STALE_AFTER_MS,
+} from "../src/shared/constants";
 import type { BlocklistStatus } from "../src/shared/types";
 
 const NOW = 1_000_000_000_000;
@@ -9,6 +12,8 @@ const NOW = 1_000_000_000_000;
 function status(over: Partial<BlocklistStatus>): BlocklistStatus {
   return {
     updatedAt: NOW,
+    generatedAt: NOW,
+    consecutiveFailures: 0,
     count: 3000,
     lastFetchOk: true,
     lastAttemptAt: NOW,
@@ -16,22 +21,35 @@ function status(over: Partial<BlocklistStatus>): BlocklistStatus {
   };
 }
 
-describe("isBlocklistStale", () => {
+describe("blocklistProblem", () => {
   it("is fresh when recently updated and the last fetch succeeded", () => {
-    expect(isBlocklistStale(status({}), NOW)).toBe(false);
+    expect(blocklistProblem(status({}), NOW)).toBeNull();
   });
 
   it("is stale when never updated", () => {
-    expect(isBlocklistStale(status({ updatedAt: null }), NOW)).toBe(true);
+    expect(blocklistProblem(status({ updatedAt: null }), NOW)).toBe(
+      "not updated recently"
+    );
   });
 
   it("is stale when older than the staleness budget", () => {
     const old = NOW - BLOCKLIST_STALE_AFTER_MS - 1;
-    expect(isBlocklistStale(status({ updatedAt: old }), NOW)).toBe(true);
+    expect(blocklistProblem(status({ updatedAt: old }), NOW)).toBe(
+      "not updated recently"
+    );
   });
 
   it("is stale when the most recent fetch failed (early warning)", () => {
-    expect(isBlocklistStale(status({ lastFetchOk: false }), NOW)).toBe(true);
+    expect(blocklistProblem(status({ lastFetchOk: false }), NOW)).toBe(
+      "last update failed"
+    );
+  });
+
+  it("is stale when fetches succeed but the publisher stopped releasing", () => {
+    const old = NOW - BLOCKLIST_SOURCE_STALE_AFTER_MS - 1;
+    expect(blocklistProblem(status({ generatedAt: old }), NOW)).toMatch(
+      /source/
+    );
   });
 });
 
@@ -45,6 +63,8 @@ describe("getBlocklistStatus", () => {
   it("returns safe defaults when nothing is stored", async () => {
     expect(await getBlocklistStatus()).toEqual({
       updatedAt: null,
+      generatedAt: null,
+      consecutiveFailures: 0,
       count: 0,
       lastFetchOk: false,
       lastAttemptAt: null,
