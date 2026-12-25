@@ -1,10 +1,16 @@
 import { allRules } from "./rules/index";
-import type { ScanContext, ScoringRule } from "./types";
+import type { InspectedExtension, ScanContext, ScoringRule } from "./types";
 import { findAllSitesAccess } from "./site-access";
-import { THRESHOLDS } from "../shared/constants";
+import {
+  compareByRisk,
+  decideVerdict,
+  isAccessFinding,
+  verdictRiskLevel,
+} from "./classification";
+import { RECENT_CHANGE_MS } from "../shared/constants";
 import type {
   ScoredExtension,
-  RiskLevel,
+  ExtensionHistoryMap,
   ScanResult,
   RuleResult,
 } from "../shared/types";
@@ -44,11 +50,14 @@ export function scoreExtension(
   ext: chrome.management.ExtensionInfo,
   context: ScanContext = {}
 ): ScoredExtension {
-  const ruleResults = allRules.flatMap((rule) => 
+  const ruleResults = allRules.flatMap((rule) =>
     safeEvaluate(rule, ext, context)
   );
-  const totalScore = ruleResults.reduce((sum, r) => sum + r.score, 0);
-  const riskLevel = classifyRisk(totalScore);
+  const accessScore = sumScores(ruleResults.filter(isAccessFinding));
+  const evidenceScore = sumScores(
+    ruleResults.filter((r) => !isAccessFinding(r))
+  );
+  const verdict = decideVerdict(ruleResults, accessScore, evidenceScore);
 
   return {
     id: ext.id,
@@ -68,34 +77,47 @@ export function scoreExtension(
       url: icon.url,
     })),
     mayDisable: ext.mayDisable,
-    totalScore,
-    riskLevel,
+    accessScore,
+    evidenceScore,
+    verdict,
+    riskLevel: verdictRiskLevel(verdict),
     ruleResults,
     scannedAt: Date.now(),
   };
 }
 
-function classifyRisk(score: number): RiskLevel {
-  if (score >= THRESHOLDS.RED) return "red";
-  if (score >= THRESHOLDS.YELLOW) return "yellow";
-  return "green";
+function sumScores(results: RuleResult[]): number {
+  return results.reduce((sum, r) => sum + r.score, 0);
 }
 
-export async function runFullScan(): Promise<ScanResult> {
-  const allExtensions = await chrome.management.getAll();
-
-  // Only score extensions (not themes), exclude ourselves
-  const extensions = allExtensions.filter(
+/** Every installed extension except ourselves; themes and apps are skipped. */
+export async function inspectInstalled(): Promise<InspectedExtension[]> {
+  const extensions = (await chrome.management.getAll()).filter(
     (ext) => ext.type === "extension" && ext.id !== chrome.runtime.id
   );
-
   const allSitesAccess = await findAllSitesAccess(extensions);
-  const scored = extensions.map((ext) =>
-    scoreExtension(ext, { allSitesAccess: allSitesAccess.get(ext.id) })
-  );
+  return extensions.map((info) => ({
+    info,
+    allSitesAccess: allSitesAccess.get(info.id),
+  }));
+}
 
-  // Sort by score descending
-  scored.sort((a, b) => b.totalScore - a.totalScore);
+/** Score the inspected extensions, using `history` as it stands after them. */
+export function scoreAll(
+  extensions: InspectedExtension[],
+  history: ExtensionHistoryMap,
+  now: number
+): ScanResult {
+  const scored = extensions
+    .map(({ info, allSitesAccess }) =>
+      scoreExtension(info, {
+        allSitesAccess,
+        recentChanges: (history[info.id]?.changes ?? []).filter(
+          (change) => now - change.at <= RECENT_CHANGE_MS
+        ),
+      })
+    )
+    .sort(compareByRisk);
 
   return {
     extensions: scored,
@@ -105,6 +127,6 @@ export async function runFullScan(): Promise<ScanResult> {
       yellow: scored.filter((e) => e.riskLevel === "yellow").length,
       green: scored.filter((e) => e.riskLevel === "green").length,
     },
-    scannedAt: Date.now(),
+    scannedAt: now,
   };
 }

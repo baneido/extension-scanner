@@ -1,0 +1,310 @@
+[
+ {
+  "name": "Bitwarden Password Manager",
+  "id": "nngceckbapebfimnlniiiahkandclblb",
+  "source": "https://github.com/bitwarden/clients/blob/main/apps/browser/src/manifest.v3.json",
+  "homepageUrl": "https://bitwarden.com",
+  "permissions": [
+   "activeTab",
+   "alarms",
+   "clipboardRead",
+   "clipboardWrite",
+   "contextMenus",
+   "idle",
+   "offscreen",
+   "scripting",
+   "sidePanel",
+   "storage",
+   "tabs",
+   "unlimitedStorage",
+   "webNavigation",
+   "webRequest",
+   "webRequestAuthProvider",
+   "notifications"
+  ],
+  "hostPermissions": [
+   "http://*/*",
+   "https://*/*"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "uBlock Origin Lite",
+  "id": "ddkjiahejlhfcafbddmgiahcphecmpfh",
+  "source": "https://github.com/uBlockOrigin/uBOL-home/blob/main/chromium/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "activeTab",
+   "alarms",
+   "declarativeNetRequest",
+   "offscreen",
+   "scripting",
+   "storage",
+   "unlimitedStorage",
+   "userScripts"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "uBlock Origin",
+  "source": "https://github.com/gorhill/uBlock/blob/master/platform/chromium/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "alarms",
+   "contextMenus",
+   "privacy",
+   "storage",
+   "tabs",
+   "unlimitedStorage",
+   "webNavigation",
+   "webRequest",
+   "webRequestBlocking"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "Dark Reader",
+  "id": "eimadpbcbfnmbkopoojfekhnkhdbieeh",
+  "source": "https://github.com/darkreader/darkreader/blob/main/src/manifest-chrome-mv3.json",
+  "homepageUrl": "",
+  "permissions": [
+   "alarms",
+   "fontSettings",
+   "scripting",
+   "storage"
+  ],
+  "hostPermissions": [
+   "*://*/*"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "Privacy Badger",
+  "source": "https://github.com/EFForg/privacybadger/blob/master/src/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "alarms",
+   "cookies",
+   "privacy",
+   "scripting",
+   "storage",
+   "tabs",
+   "webNavigation",
+   "webRequest",
+   "webRequestBlocking"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "DuckDuckGo Search & Tracker Protection",
+  "source": "https://github.com/duckduckgo/duckduckgo-privacy-extension/blob/main/browsers/chrome/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "activeTab",
+   "alarms",
+   "contextMenus",
+   "declarativeNetRequest",
+   "declarativeNetRequestFeedback",
+   "scripting",
+   "storage",
+   "tabs",
+   "webRequest",
+   "webNavigation",
+   "cookies"
+  ],
+  "hostPermissions": [
+   "*://*/*"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "KeePassXC-Browser",
+  "id": "oboonakemofpalcgghocfoadofidjkkk",
+  "source": "https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-browser/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "activeTab",
+   "clipboardWrite",
+   "contextMenus",
+   "cookies",
+   "nativeMessaging",
+   "notifications",
+   "offscreen",
+   "storage",
+   "tabs",
+   "webNavigation",
+   "webRequest",
+   "webRequestAuthProvider"
+  ],
+  "hostPermissions": [
+   "<all_urls>",
+   "http://*/*",
+   "https://*/*"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "MetaMask",
+  "id": "nkbihfbeogaeaoehlefnkodbefgpgknn",
+  "source": "https://github.com/MetaMask/metamask-extension/blob/main/app/manifest/v3/_base.json",
+  "homepageUrl": "",
+  "permissions": [
+   "activeTab",
+   "alarms",
+   "notifications",
+   "scripting",
+   "storage",
+   "unlimitedStorage",
+   "webRequest",
+   "offscreen",
+   "identity",
+   "sidePanel",
+   "cookies"
+  ],
+  "hostPermissions": [
+   "file://*/*",
+   "http://*/*",
+   "http://localhost:8545/",
+   "https://*/*",
+   "ws://*/*",
+   "wss://*/*"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "React Developer Tools",
+  "id": "fmkadmapgofadopljbjfkapdkoienihi",
+  "source": "https://github.com/facebook/react/blob/main/packages/react-devtools-extensions/chrome/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "scripting",
+   "storage",
+   "tabs"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "Refined GitHub",
+  "source": "https://github.com/refined-github/refined-github/blob/main/source/manifest.json",
+  "homepageUrl": "https://github.com/refined-github/refined-github",
+  "permissions": [
+   "storage",
+   "scripting",
+   "contextMenus",
+   "activeTab",
+   "alarms"
+  ],
+  "hostPermissions": [
+   "https://api.github.com/*",
+   "https://github.com/*"
+  ],
+  "allSitesAccess": false
+ },
+ {
+  "name": "SingleFile",
+  "source": "https://github.com/gildas-lormeau/SingleFile-MV3/blob/main/manifest.json",
+  "homepageUrl": "https://www.getsinglefile.com",
+  "permissions": [
+   "contextMenus",
+   "downloads",
+   "storage",
+   "tabs",
+   "activeTab",
+   "scripting",
+   "offscreen",
+   "sidePanel",
+   "declarativeNetRequest"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "SponsorBlock for YouTube - Skip Sponsorships",
+  "id": "mnjggcdmjocbbbhaepdhchncahnbgone",
+  "source": "https://github.com/ajayyy/SponsorBlock/blob/master/manifest/chrome-manifest-extra.json",
+  "homepageUrl": "https://sponsor.ajay.app",
+  "permissions": [
+   "storage",
+   "scripting",
+   "unlimitedStorage"
+  ],
+  "hostPermissions": [
+   "https://*.youtube.com/*",
+   "https://sponsor.ajay.app/*"
+  ],
+  "allSitesAccess": false
+ },
+ {
+  "name": "Stylus",
+  "source": "https://github.com/openstyles/stylus/blob/master/src/manifest.json",
+  "homepageUrl": "https://github.com/openstyles/stylus",
+  "permissions": [
+   "alarms",
+   "contextMenus",
+   "storage",
+   "tabs",
+   "unlimitedStorage",
+   "webNavigation",
+   "webRequest",
+   "webRequestBlocking"
+  ],
+  "hostPermissions": [],
+  "allSitesAccess": true
+ },
+ {
+  "name": "Vimium",
+  "source": "https://github.com/philc/vimium/blob/master/manifest.json",
+  "homepageUrl": "",
+  "permissions": [
+   "tabs",
+   "bookmarks",
+   "history",
+   "storage",
+   "sessions",
+   "notifications",
+   "scripting",
+   "favicon",
+   "webNavigation",
+   "search"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ },
+ {
+  "name": "Violentmonkey",
+  "source": "https://github.com/violentmonkey/violentmonkey/blob/master/src/manifest.yml",
+  "homepageUrl": "https://violentmonkey.github.io/",
+  "permissions": [
+   "tabs",
+   "webRequest",
+   "webRequestBlocking",
+   "notifications",
+   "storage",
+   "unlimitedStorage",
+   "clipboardWrite",
+   "contextMenus",
+   "cookies",
+   "publicSuffix"
+  ],
+  "hostPermissions": [
+   "<all_urls>"
+  ],
+  "allSitesAccess": true
+ }
+]

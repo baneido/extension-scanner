@@ -31,11 +31,17 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 **Scoring Engine** (`src/scoring/engine.ts`)
 - `scoreExtension()`: Evaluates a single extension against all rules
 - `findAllSitesAccess()` (`site-access.ts`): asks Chrome which extensions can reach every site; `hostPermissions` alone misses content scripts and `proxy`. Passed to rules as `ScanContext`
-- `runFullScan()`: Scans all installed extensions and classifies risk levels
-- Risk classification: green (<30), yellow (30-69), red (≥70)
+- `inspectInstalled()` / `scoreAll()`: read the installed extensions, then score them all with their history
+- `classification.ts` decides the `Verdict` from two sums: **access** (categories `permissions`, `host-permissions`) and **evidence** (every other category). Access alone never warns; it lowers the evidence needed
 
 **Change History** (`src/history/history.ts`)
 - `updateHistory()`: pure function folding each scan into per-extension history and returning the changes to notify about (access gained by an update, rename, new update source)
+
+**Threat Details** (`src/data/threat-details.ts`, `src/response/guidance.ts`)
+- What the feed says about an installed blocklisted extension, and the steps to take. The multi-megabyte JSON is fetched only when a listed extension is installed
+
+**Accuracy** (`test/accuracy/`)
+- Verdicts for real manifests of honest extensions and modeled attacks. A pattern metadata cannot catch carries `knownMiss`; CI prints the rates
 
 **Rule System** (`src/scoring/rules/`)
 - Modular rule evaluation architecture
@@ -47,6 +53,8 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
   - `host-permissions`: Evaluates broad host access patterns
   - `install-type`: Flags unpacked/development extensions
   - `metadata`: Checks for missing descriptions, homepages, etc.
+  - `impersonation`: Names copying an entry of `src/data/known-extensions.ts` (IDs only from the maker's own repository)
+  - `recent-changes`: Access, update source or name changed by an update in the last 30 days
 
 ### Data Flow
 
@@ -59,7 +67,7 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 ### Key Data Types
 
 **ScoredExtension** (`src/shared/types.ts`)
-- Extension metadata + `totalScore`, `riskLevel`, `ruleResults[]`
+- Extension metadata + `accessScore`, `evidenceScore`, `verdict`, `riskLevel` (derived from the verdict), `ruleResults[]`
 
 **ScanResult**
 - Array of `ScoredExtension` plus summary counts (total/red/yellow/green)
@@ -101,7 +109,8 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 1. Create new file in `src/scoring/rules/` implementing `ScoringRule` interface
 2. Export rule instance from `src/scoring/rules/index.ts` in `allRules` array
 3. Define scoring logic in `evaluate()` method returning `RuleResult[]`
-4. Set `severity` as a display-only label, assigned independently of `score`. It drives the badge color in the dashboard finding list (`dashboard.ts` + `dashboard.css`) and is **not** used in score aggregation. Existing rules assign it by their own judgment (e.g. `<all_urls>` is `score: 30` / `severity: "critical"`), so pick the level that best communicates the finding rather than deriving it from the score.
+4. Pick the `category`: `permissions` / `host-permissions` count as access, anything else as evidence
+5. Set `severity` as a display-only label, assigned independently of `score`. It drives the badge color in the dashboard finding list (`dashboard.ts` + `dashboard.css`) and is **not** used in score aggregation. Existing rules assign it by their own judgment (e.g. `<all_urls>` is `score: 30` / `severity: "critical"`), so pick the level that best communicates the finding rather than deriving it from the score.
 
 ## Common Patterns
 
@@ -112,7 +121,7 @@ Use helper functions in `src/storage/store.ts`:
 
 ### Thresholds & Constants
 All magic numbers defined in `src/shared/constants.ts`:
-- `THRESHOLDS.RED` / `THRESHOLDS.YELLOW`
+- `BROAD_ACCESS_SCORE` / `EVIDENCE_THRESHOLDS`
 - `SCAN_INTERVAL_MINUTES`
 - `BLOCKLIST_UPDATE_INTERVAL_MINUTES`
 

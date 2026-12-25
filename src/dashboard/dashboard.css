@@ -513,3 +513,17 @@ body {
   flex-shrink: 0;
   color: #6b7280;
 }
+
+/* Known-malware explanation */
+.threat-line {
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.response-steps {
+  margin-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+}

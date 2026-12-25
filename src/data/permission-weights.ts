@@ -60,6 +60,7 @@ export const PERMISSION_WEIGHTS: Record<string, number> = {
   systemLog: 7,
   documentScan: 6,
   declarativeContent: 5,
+  newTabPageOverride: 5,
   gcm: 5,
   printing: 5,
   printerProvider: 5,

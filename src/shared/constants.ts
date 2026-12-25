@@ -1,7 +1,17 @@
-export const THRESHOLDS = {
-  RED: 70,
-  YELLOW: 30,
+// Access score from which an extension counts as having broad access. Reach
+// over every site is enough on its own (see host-permissions.ts).
+export const BROAD_ACCESS_SCORE = 30;
+
+// Evidence score needed for each verdict. Broad access lowers the bar, because
+// being wrong about a powerful extension costs more.
+export const EVIDENCE_THRESHOLDS = {
+  REVIEW: 20,
+  CAUTION_WITH_BROAD_ACCESS: 15,
+  DANGEROUS_WITH_BROAD_ACCESS: 40,
 } as const;
+
+// How long access gained in an update keeps counting as evidence.
+export const RECENT_CHANGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const SCAN_INTERVAL_MINUTES = 60;
 export const BLOCKLIST_UPDATE_INTERVAL_MINUTES = 60 * 24; // 24 hours
@@ -13,7 +23,7 @@ export const UNINSTALLED_HISTORY_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 
 // Bumped when the persisted ScanResult shape changes incompatibly, so future
 // versions can migrate or discard old data deliberately.
-export const SCAN_RESULT_SCHEMA_VERSION = 1;
+export const SCAN_RESULT_SCHEMA_VERSION = 2;
 
 export const STORAGE_KEYS = {
   LAST_SCAN: "lastScanResult",
@@ -22,6 +32,7 @@ export const STORAGE_KEYS = {
   BLOCKLIST_UPDATED_AT: "blocklistUpdatedAt",
   BLOCKLIST_STATUS: "blocklistStatus",
   EXTENSION_HISTORY: "extensionHistory",
+  THREAT_DETAILS: "threatDetails",
 } as const;
 
 // A blocklist not successfully refreshed within this window is shown as stale.
@@ -48,3 +59,9 @@ export const BLOCKLIST_RETRY_MAX_MS = 24 * 60 * 60 * 1000;
 // limit, which silently froze every install's blocklist.
 export const BLOCKLIST_SOURCE_URL =
   "https://raw.githubusercontent.com/The-Privacy-Commons-Institute/chrome-mal-ids/refs/heads/master/data/current-list.txt";
+
+// Full metadata of the same database. Many megabytes, so it is fetched only
+// when an installed extension is on the blocklist (threat-details.ts).
+export const THREAT_DETAILS_SOURCE_URL =
+  "https://raw.githubusercontent.com/The-Privacy-Commons-Institute/chrome-mal-ids/refs/heads/master/data/current-list.json";
+export const THREAT_DETAILS_RETRY_MS = 24 * 60 * 60 * 1000;

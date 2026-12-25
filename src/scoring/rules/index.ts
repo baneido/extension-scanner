@@ -3,6 +3,8 @@ import { permissionsRule } from "./permissions";
 import { hostPermissionsRule } from "./host-permissions";
 import { installTypeRule } from "./install-type";
 import { metadataRule } from "./metadata";
+import { impersonationRule } from "./impersonation";
+import { recentChangesRule } from "./recent-changes";
 import type { ScoringRule } from "../types";
 
 export const allRules: ScoringRule[] = [
@@ -11,4 +13,6 @@ export const allRules: ScoringRule[] = [
   hostPermissionsRule,
   installTypeRule,
   metadataRule,
+  impersonationRule,
+  recentChangesRule,
 ];

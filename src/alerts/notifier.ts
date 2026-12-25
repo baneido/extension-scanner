@@ -1,6 +1,10 @@
 import type { ScanResult, ScoredExtension } from "../shared/types";
 import { loadPreferences } from "../storage/store";
-import { isBlocklisted, riskOrdinal } from "../scoring/classification";
+import {
+  isAccessFinding,
+  isBlocklisted,
+  riskOrdinal,
+} from "../scoring/classification";
 import type { ChangeAlert } from "../history/history";
 
 /**
@@ -95,7 +99,7 @@ export async function notifyNewThreats(
         : malwareReenabled
           ? "malware-reenabled"
           : "escalation";
-    notifyThreat(ext, kind, prev);
+    notifyThreat(ext, kind);
     notified.add(ext.id);
   }
   return notified;
@@ -108,7 +112,7 @@ export async function notifyNewThreats(
 function notifyInitialMalware(current: ScanResult): Set<string> {
   const malware = current.extensions.filter(isBlocklisted);
   if (malware.length === 1) {
-    notifyThreat(malware[0]!, "blocklisted", undefined);
+    notifyThreat(malware[0]!, "blocklisted");
   } else if (malware.length > 1) {
     createNotification("blocklist-initial", {
       type: "basic",
@@ -131,12 +135,12 @@ export async function notifyChanges(alerts: ChangeAlert[]): Promise<void> {
   const prefs = await loadPreferences();
   if (!prefs.notifyOnExtensionChange) return;
 
-  for (const { extension, reasons } of alerts) {
-    createNotification(`change-${extension.id}`, {
+  for (const { extensionId, extensionName, reasons } of alerts) {
+    createNotification(`change-${extensionId}`, {
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
       title: "Installed Extension Changed",
-      message: `"${extension.name}" ${reasons.join("; ")}. Click to review.`,
+      message: `"${extensionName}" ${reasons.join("; ")}. Click to review.`,
       priority: 1,
     });
   }
@@ -148,10 +152,17 @@ type ThreatKind =
   | "blocklisted"
   | "malware-reenabled";
 
+/** The strongest reason to suspect the extension, in the rule's own words. */
+function topEvidence(ext: ScoredExtension): string {
+  const [top] = ext.ruleResults
+    .filter((r) => !isAccessFinding(r))
+    .sort((a, b) => b.score - a.score);
+  return top?.description ?? "see the full report";
+}
+
 function notifyThreat(
   ext: ScoredExtension,
-  kind: ThreatKind,
-  prev: ScoredExtension | undefined
+  kind: ThreatKind
 ): void {
   const iconUrl = chrome.runtime.getURL("icons/icon-128.png");
 
@@ -160,7 +171,7 @@ function notifyThreat(
       type: "basic",
       iconUrl,
       title: "Known Malware Confirmed",
-      message: `"${ext.name}" is on the known-malware blocklist (Score: ${ext.totalScore}). Click to review.`,
+      message: `"${ext.name}" is on the known-malware blocklist. Click to review and see what to do.`,
       priority: 2,
     });
     return;
@@ -178,10 +189,6 @@ function notifyThreat(
   }
 
   const firstSeen = kind === "first-seen";
-  const escalationSuffix =
-    !firstSeen && prev
-      ? ` (was ${prev.riskLevel}, score ${prev.totalScore} -> ${ext.totalScore})`
-      : "";
 
   if (ext.riskLevel === "red") {
     createNotification(
@@ -193,8 +200,8 @@ function notifyThreat(
           ? "High-Risk Extension Detected"
           : "Extension Risk Increased",
         message: firstSeen
-          ? `"${ext.name}" has been rated as high risk (Score: ${ext.totalScore}). Click to review.`
-          : `"${ext.name}" rose to high risk${escalationSuffix}. Click to review.`,
+          ? `"${ext.name}" has been rated as high risk: ${topEvidence(ext)}. Click to review.`
+          : `"${ext.name}" rose to high risk: ${topEvidence(ext)}. Click to review.`,
         priority: 2,
       }
     );
@@ -208,8 +215,8 @@ function notifyThreat(
           ? "Suspicious Extension Detected"
           : "Extension Risk Increased",
         message: firstSeen
-          ? `"${ext.name}" has been rated as medium risk (Score: ${ext.totalScore}).`
-          : `"${ext.name}" rose to medium risk${escalationSuffix}.`,
+          ? `"${ext.name}" has been rated as medium risk: ${topEvidence(ext)}.`
+          : `"${ext.name}" rose to medium risk: ${topEvidence(ext)}.`,
         priority: 1,
       }
     );

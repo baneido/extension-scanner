@@ -4,12 +4,22 @@ import type {
   ScanResult,
   ScoredExtension,
   RiskLevel,
+  RuleResult,
+  ThreatDetails,
 } from "../shared/types";
 import {
   sendExtMessage,
   type BlocklistStatusResponse,
 } from "../shared/messages";
-import { isBlocklisted } from "../scoring/classification";
+import {
+  compareByRisk,
+  isAccessFinding,
+  isBlocklisted,
+  verdictLabel,
+} from "../scoring/classification";
+import { loadThreatDetails } from "../data/threat-details";
+import { responseSteps } from "../response/guidance";
+import { STORAGE_KEYS } from "../shared/constants";
 import {
   timeAgo,
   largestIconUrl,
@@ -32,6 +42,9 @@ let searchQuery = "";
 let dismissedIds = new Set<string>();
 let allowlistIds = new Set<string>();
 let history: ExtensionHistoryMap = {};
+let threatDetails: Record<string, ThreatDetails | null> = {};
+// Cards the user opened, so a re-render does not close them.
+const expandedIds = new Set<string>();
 
 async function refreshSuppressionState(): Promise<void> {
   const prefs = await loadPreferences();
@@ -125,7 +138,7 @@ function render(): void {
         return false;
       return true;
     })
-    .sort((a, b) => b.totalScore - a.totalScore);
+    .sort(compareByRisk);
 
   if (filtered.length === 0) {
     listEl.innerHTML = `<div class="loading">No matching extensions found</div>`;
@@ -137,7 +150,10 @@ function render(): void {
   // Attach expand handlers
   listEl.querySelectorAll<HTMLElement>(".ext-card-header").forEach((header) => {
     header.addEventListener("click", () => {
-      header.parentElement!.classList.toggle("expanded");
+      const card = header.parentElement!;
+      const extId = card.dataset["extId"]!;
+      if (card.classList.toggle("expanded")) expandedIds.add(extId);
+      else expandedIds.delete(extId);
     });
   });
 
@@ -173,18 +189,8 @@ function renderExtCard(ext: ScoredExtension): string {
     isDismissed ? `<span class="ext-tag dismissed">Dismissed</span>` : "",
   ].join("");
 
-  const findings = [...ext.ruleResults]
-    .sort((a, b) => b.score - a.score)
-    .map(
-      (r) => `
-    <div class="finding-item">
-      <span class="finding-severity ${r.severity}">${r.severity}</span>
-      <span class="finding-desc">${escapeHtml(r.description)}</span>
-      <span class="finding-score">+${r.score}</span>
-    </div>
-  `
-    )
-    .join("");
+  const evidence = ext.ruleResults.filter((r) => !isAccessFinding(r));
+  const access = ext.ruleResults.filter(isAccessFinding);
 
   const permTags = ext.permissions
     .map((p) => `<span class="perm-tag">${escapeHtml(p)}</span>`)
@@ -195,7 +201,9 @@ function renderExtCard(ext: ScoredExtension): string {
     .join("");
 
   return `
-    <div class="ext-card ${ext.riskLevel}">
+    <div class="ext-card ${ext.riskLevel} ${
+      expandedIds.has(ext.id) ? "expanded" : ""
+    }" data-ext-id="${escapeHtml(ext.id)}">
       <div class="ext-card-header">
         ${iconHtml}
         <div class="ext-main">
@@ -207,11 +215,15 @@ function renderExtCard(ext: ScoredExtension): string {
           </div>
         </div>
         <span class="ext-score-badge ${ext.riskLevel}">
-          ${ext.totalScore}
+          ${verdictLabel(ext.verdict)}
         </span>
         <span class="ext-chevron">&#9654;</span>
       </div>
       <div class="ext-details">
+        ${blocklisted ? renderThreat(ext.id) : ""}
+        ${renderFindings("Reasons for suspicion", evidence)}
+        ${renderFindings("What it can do", access)}
+        ${ext.ruleResults.length === 0 ? `<div class="findings-title">No issues detected</div>` : ""}
         ${
           ext.permissions.length > 0
             ? `
@@ -227,14 +239,6 @@ function renderExtCard(ext: ScoredExtension): string {
           <div class="perm-list">${hostTags}</div>
         `
             : ""
-        }
-        ${
-          ext.ruleResults.length > 0
-            ? `
-          <div class="findings-title">Findings (${ext.ruleResults.length})</div>
-          ${findings}
-        `
-            : `<div class="findings-title">No issues detected</div>`
         }
         ${renderHistory(ext.id)}
         <div class="ext-actions">
@@ -274,6 +278,66 @@ function renderExtCard(ext: ScoredExtension): string {
         </div>
       </div>
     </div>
+  `;
+}
+
+function renderFindings(title: string, results: RuleResult[]): string {
+  if (results.length === 0) return "";
+  const items = [...results]
+    .sort((a, b) => b.score - a.score)
+    .map(
+      (r) => `
+    <div class="finding-item">
+      <span class="finding-severity ${r.severity}">${r.severity}</span>
+      <span class="finding-desc">${escapeHtml(r.description)}</span>
+      <span class="finding-score">+${r.score}</span>
+    </div>
+  `
+    )
+    .join("");
+  return `<div class="findings-title">${title} (${results.length})</div>${items}`;
+}
+
+const CONFIDENCE_TEXT: Record<ThreatDetails["confidence"], string> = {
+  confirmed: "Confirmed malicious by code analysis",
+  reported: "Reported as malicious by security researchers",
+  disputed:
+    "Reported as malicious; an automated analysis did not find it. Treat it as unsafe",
+};
+
+/** What a known-malware extension does and what to do about it. */
+function renderThreat(extId: string): string {
+  const details = threatDetails[extId];
+  const lines = details
+    ? [
+        escapeHtml(CONFIDENCE_TEXT[details.confidence]) +
+          (details.discoveredOn
+            ? ` (${escapeHtml(details.discoveredOn)})`
+            : ""),
+        details.threatTypes.length > 0
+          ? `Type: ${escapeHtml(details.threatTypes.join(", "))}`
+          : "",
+        details.notes ? escapeHtml(details.notes) : "",
+        details.articleUrl
+          ? `<a href="${escapeHtml(details.articleUrl)}" target="_blank" rel="noopener noreferrer">Read the report</a>`
+          : "",
+      ].filter((line) => line !== "")
+    : ["Listed in the known-malware database."];
+  const record = history[extId];
+  if (record) {
+    lines.push(
+      `Installed since at least ${formatDate(record.firstSeenAt)}. Consider what you did in this browser from then on exposed.`
+    );
+  }
+  return `
+    <div class="findings-title">Why this is dangerous</div>
+    ${lines.map((line) => `<p class="threat-line">${line}</p>`).join("")}
+    <div class="findings-title">What to do now</div>
+    <ol class="response-steps">
+      ${responseSteps(details?.threatTypes ?? [])
+        .map((step) => `<li>${escapeHtml(step)}</li>`)
+        .join("")}
+    </ol>
   `;
 }
 
@@ -445,6 +509,7 @@ btnScan.addEventListener("click", async () => {
     const result = await sendExtMessage({ type: "RUN_SCAN" });
     currentResult = result as ScanResult | null;
     history = await loadHistory();
+    threatDetails = await loadThreatDetails();
     render();
     void renderBlocklistStatus();
   } catch (error) {
@@ -453,6 +518,15 @@ btnScan.addEventListener("click", async () => {
     btnScan.disabled = false;
     btnScan.textContent = "Scan Now";
   }
+});
+
+// Threat details are fetched after the scan result is already on screen.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !(STORAGE_KEYS.THREAT_DETAILS in changes)) return;
+  void loadThreatDetails().then((details) => {
+    threatDetails = details;
+    render();
+  });
 });
 
 // Preferences
@@ -493,6 +567,11 @@ async function loadPrefs(): Promise<void> {
     history = await loadHistory();
   } catch (error) {
     console.error("[ExtScanner] Failed to load change history:", error);
+  }
+  try {
+    threatDetails = await loadThreatDetails();
+  } catch (error) {
+    console.error("[ExtScanner] Failed to load threat details:", error);
   }
   render();
   void renderBlocklistStatus();

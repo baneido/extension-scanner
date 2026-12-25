@@ -15,7 +15,9 @@ function ext(ruleIds: string[]): ScoredExtension {
     hostPermissions: [],
     icons: [],
     mayDisable: true,
-    totalScore: 0,
+    accessScore: 0,
+    evidenceScore: 0,
+    verdict: "ok",
     riskLevel: "green",
     ruleResults: ruleIds.map((ruleId) => ({
       ruleId,

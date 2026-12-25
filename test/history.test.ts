@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { makeExt } from "./fixtures";
-import { scoreExtension } from "../src/scoring/engine";
+import { scoreAll } from "../src/scoring/engine";
 import { updateHistory } from "../src/history/history";
-import type { ExtensionHistoryMap, ScanResult } from "../src/shared/types";
+import type { InspectedExtension } from "../src/scoring/types";
+import type { ExtensionHistoryMap } from "../src/shared/types";
 import {
   MAX_CHANGES_PER_EXTENSION,
   UNINSTALLED_HISTORY_TTL_MS,
@@ -10,22 +11,32 @@ import {
 
 type Ext = Partial<chrome.management.ExtensionInfo>;
 
-function scan(at: number, exts: Ext[], allSitesAccess?: boolean): ScanResult {
+interface Scan {
+  at: number;
+  installed: InspectedExtension[];
+}
+
+function scan(at: number, exts: Ext[], allSitesAccess?: boolean): Scan {
   return {
-    extensions: exts.map((e) => scoreExtension(makeExt(e), { allSitesAccess })),
-    summary: { total: exts.length, red: 0, yellow: 0, green: 0 },
-    scannedAt: at,
+    at,
+    installed: exts.map((e) => ({ info: makeExt(e), allSitesAccess })),
   };
 }
 
 const ID = makeExt().id;
 
 /** Run scans in sequence; returns the final history and the last alerts. */
-function run(scans: ScanResult[], languages: string[] = []) {
+function run(scans: Scan[], languages: string[] = []) {
   let history: ExtensionHistoryMap = {};
   let alerts: ReturnType<typeof updateHistory>["alerts"] = [];
   scans.forEach((s, i) => {
-    ({ history, alerts } = updateHistory(history, null, s, languages[i] ?? "en"));
+    ({ history, alerts } = updateHistory(
+      history,
+      null,
+      s.installed,
+      s.at,
+      languages[i] ?? "en"
+    ));
   });
   return { record: history[ID], reasons: alerts.flatMap((a) => a.reasons) };
 }
@@ -103,8 +114,9 @@ describe("updateHistory", () => {
   it("seeds from the previous scan when there is no history yet", () => {
     const { history } = updateHistory(
       {},
-      scan(1, [{}]),
-      scan(2, [{ version: "2" }]),
+      scoreAll(scan(1, [{}]).installed, {}, 1),
+      scan(2, [{ version: "2" }]).installed,
+      2,
       "en"
     );
     expect(history[ID]).toMatchObject({ firstSeenAt: 1 });
