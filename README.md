@@ -88,7 +88,9 @@ The full dashboard provides:
 - Individual risk scores and findings
 - Detailed breakdown of triggered rules
 - Extension metadata (version, permissions, install type)
-- Quick actions to disable, dismiss, or allowlist risky extensions
+- Quick actions to disable, remove, dismiss, or allowlist risky extensions
+- One click to disable every known-malware extension at once
+- A history of version, permission, name and update-source changes per extension
 
 #### Keyboard Shortcuts
 
@@ -105,7 +107,7 @@ Each extension is evaluated against multiple rules:
 |--------------|-----------|----------|
 | Blocklist | 100 | Known malicious extension ID |
 | Permissions | Variable | `cookies` (15pts), `webRequest` (15pts) |
-| Host Permissions | Variable | `<all_urls>` / `*://*/*` (25pts), sensitive domain (8pts each) |
+| Host Permissions | Variable | access to all sites, declared or not (30pts), sensitive domain (8pts each) |
 | Install Type | 25 | Sideloaded (25pts), developer mode (15pts) |
 | Metadata | Variable | Missing description (5pts), no homepage (5pts) |
 
@@ -302,7 +304,7 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 |--------------|-----------|---------|
 | ブロックリスト | 100 | 既知の悪意のある拡張機能ID |
 | 権限 | 可変 | `cookies` (15点), `webRequest` (15点) |
-| ホスト権限 | 可変 | `<all_urls>` / `*://*/*` (25点), 機微なドメイン (各8点) |
+| ホスト権限 | 可変 | 全サイトへのアクセス(宣言の有無を問わない) (30点), 機微なドメイン (各8点) |
 | インストールタイプ | 25 | サイドロード (25点), 開発版 (15点) |
 | メタデータ | 可変 | 説明文なし (5点), ホームページなし (5点) |
 

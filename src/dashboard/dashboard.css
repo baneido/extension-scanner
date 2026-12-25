@@ -469,3 +469,47 @@ body {
   width: 16px;
   height: 16px;
 }
+
+/* Known-malware response */
+[hidden] {
+  display: none !important;
+}
+
+.malware-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 600;
+}
+
+.btn-danger {
+  background: #dc2626;
+  color: white;
+}
+
+.action-error {
+  margin-bottom: 16px;
+  color: #991b1b;
+  font-size: 13px;
+}
+
+/* Change history in details */
+.history-item {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.history-date {
+  flex-shrink: 0;
+  color: #6b7280;
+}

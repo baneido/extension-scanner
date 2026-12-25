@@ -1,5 +1,6 @@
 import { allRules } from "./rules/index";
-import type { ScoringRule } from "./types";
+import type { ScanContext, ScoringRule } from "./types";
+import { findAllSitesAccess } from "./site-access";
 import { THRESHOLDS } from "../shared/constants";
 import type {
   ScoredExtension,
@@ -17,10 +18,11 @@ import type {
  */
 export function safeEvaluate(
   rule: ScoringRule,
-  ext: chrome.management.ExtensionInfo
+  ext: chrome.management.ExtensionInfo,
+  context: ScanContext = {}
 ): RuleResult[] {
   try {
-    return rule.evaluate(ext);
+    return rule.evaluate(ext, context);
   } catch (error) {
     console.error(
       `[ExtScanner] Rule "${rule.id}" failed for extension ${ext.id}:`,
@@ -39,9 +41,12 @@ export function safeEvaluate(
 }
 
 export function scoreExtension(
-  ext: chrome.management.ExtensionInfo
+  ext: chrome.management.ExtensionInfo,
+  context: ScanContext = {}
 ): ScoredExtension {
-  const ruleResults = allRules.flatMap((rule) => safeEvaluate(rule, ext));
+  const ruleResults = allRules.flatMap((rule) => 
+    safeEvaluate(rule, ext, context)
+  );
   const totalScore = ruleResults.reduce((sum, r) => sum + r.score, 0);
   const riskLevel = classifyRisk(totalScore);
 
@@ -55,6 +60,7 @@ export function scoreExtension(
     type: ext.type,
     permissions: ext.permissions ?? [],
     hostPermissions: ext.hostPermissions ?? [],
+    allSitesAccess: context.allSitesAccess,
     homepageUrl: ext.homepageUrl,
     updateUrl: ext.updateUrl,
     icons: (ext.icons ?? []).map((icon) => ({
@@ -83,7 +89,10 @@ export async function runFullScan(): Promise<ScanResult> {
     (ext) => ext.type === "extension" && ext.id !== chrome.runtime.id
   );
 
-  const scored = extensions.map(scoreExtension);
+  const allSitesAccess = await findAllSitesAccess(extensions);
+  const scored = extensions.map((ext) =>
+    scoreExtension(ext, { allSitesAccess: allSitesAccess.get(ext.id) })
+  );
 
   // Sort by score descending
   scored.sort((a, b) => b.totalScore - a.totalScore);

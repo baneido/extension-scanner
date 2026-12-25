@@ -30,8 +30,12 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 
 **Scoring Engine** (`src/scoring/engine.ts`)
 - `scoreExtension()`: Evaluates a single extension against all rules
+- `findAllSitesAccess()` (`site-access.ts`): asks Chrome which extensions can reach every site; `hostPermissions` alone misses content scripts and `proxy`. Passed to rules as `ScanContext`
 - `runFullScan()`: Scans all installed extensions and classifies risk levels
 - Risk classification: green (<30), yellow (30-69), red (≥70)
+
+**Change History** (`src/history/history.ts`)
+- `updateHistory()`: pure function folding each scan into per-extension history and returning the changes to notify about (access gained by an update, rename, new update source)
 
 **Rule System** (`src/scoring/rules/`)
 - Modular rule evaluation architecture
@@ -65,10 +69,11 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 
 ### Blocklist Management
 
-- Primary source: GitHub repo `The-Privacy-Commons-Institute/chrome-mal-ids` (`data/current-list.json`, daily updates). The JSON is `{ meta, extensions: [{ ext_id, browser, date_added, source, ... }] }`; `parseBlocklist()` keeps non-edge entries. CC BY 4.0.
-- Fallback: `blocklist-fallback.ts` loads a committed point-in-time snapshot (`blocklist-snapshot.generated.ts`, ~3000 IDs) so a fresh install with an unreachable source still has baseline coverage. Regenerate with `npm run update-blocklist`; a weekly workflow opens a refresh PR. The build is hermetic (never fetches).
-- Cache: Stored in `chrome.storage.local` with 24-hour TTL
-- Status: Fetch outcome/age/count persisted and exposed via the `GET_BLOCKLIST_STATUS` message; the UI shows freshness and warns when stale (>7d) or the last fetch failed (`getBlocklistStatus` / `isBlocklistStale`)
+- Primary source: GitHub repo `The-Privacy-Commons-Institute/chrome-mal-ids` (`data/current-list.txt`, one ID per line, daily updates). `parseBlocklistText()` (`src/data/blocklist-parser.ts`) is shared by the extension and the Node scripts, and rejects truncated or oversized responses. CC BY 4.0.
+- Fallback: `blocklist-fallback.ts` loads a committed point-in-time snapshot (`blocklist-snapshot.generated.ts`). Whichever of cache and snapshot has the newer publication date is used. Regenerate with `npm run update-blocklist`; a weekly workflow opens a refresh PR. The build is hermetic (never fetches).
+- Cache: Stored in `chrome.storage.local` with 24-hour TTL; failed fetches back off from 30 minutes up to 24 hours
+- Monitoring: `npm run check-blocklist` (daily workflow) runs the shipped parser against the live feed
+- Status: Fetch outcome/age/count persisted and exposed via the `GET_BLOCKLIST_STATUS` message; the UI shows freshness and warns when the last fetch failed, was >7d ago, or the publisher has not released for >14d (`getBlocklistStatus` / `blocklistProblem`)
 - Updates: Automatic via alarm or manual via popup "Scan Now"
 
 ## Important Constraints
@@ -96,7 +101,7 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 1. Create new file in `src/scoring/rules/` implementing `ScoringRule` interface
 2. Export rule instance from `src/scoring/rules/index.ts` in `allRules` array
 3. Define scoring logic in `evaluate()` method returning `RuleResult[]`
-4. Set `severity` as a display-only label, assigned independently of `score`. It drives the badge color in the dashboard finding list (`dashboard.ts` + `dashboard.css`) and is **not** used in score aggregation. Existing rules assign it by their own judgment (e.g. `<all_urls>` is `score: 25` / `severity: "critical"`), so pick the level that best communicates the finding rather than deriving it from the score.
+4. Set `severity` as a display-only label, assigned independently of `score`. It drives the badge color in the dashboard finding list (`dashboard.ts` + `dashboard.css`) and is **not** used in score aggregation. Existing rules assign it by their own judgment (e.g. `<all_urls>` is `score: 30` / `severity: "critical"`), so pick the level that best communicates the finding rather than deriving it from the score.
 
 ## Common Patterns
 

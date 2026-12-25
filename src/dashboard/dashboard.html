@@ -36,6 +36,14 @@
         </div>
       </div>
 
+      <div class="malware-banner" id="malware-banner" role="alert" hidden>
+        <span id="malware-banner-text"></span>
+        <button class="btn btn-danger" id="btn-disable-malware">
+          Disable all known malware
+        </button>
+      </div>
+      <div class="action-error" id="action-error" role="alert" hidden></div>
+
       <div class="controls">
         <div class="filter-group">
           <button class="filter-btn active" data-filter="all">All</button>
@@ -67,6 +75,13 @@
           <label>
             <input type="checkbox" id="pref-notify-yellow" />
             Notify when medium-risk extensions are detected
+          </label>
+        </div>
+        <div class="setting-row">
+          <label>
+            <input type="checkbox" id="pref-notify-change" checked />
+            Notify when an installed extension gains access, is renamed or
+            changes its update source
           </label>
         </div>
       </div>

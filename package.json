@@ -8,10 +8,11 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "update-blocklist": "node scripts/update-blocklist-snapshot.mjs"
+    "update-blocklist": "node scripts/update-blocklist-snapshot.mjs",
+    "check-blocklist": "node scripts/check-blocklist-feed.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "devDependencies": {
     "chrome-types": "^0.1.415",

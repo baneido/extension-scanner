@@ -1,4 +1,10 @@
-import type { ScanResult, ScoredExtension, RiskLevel } from "../shared/types";
+import type {
+  ExtensionChange,
+  ExtensionHistoryMap,
+  ScanResult,
+  ScoredExtension,
+  RiskLevel,
+} from "../shared/types";
 import {
   sendExtMessage,
   type BlocklistStatusResponse,
@@ -9,9 +15,14 @@ import {
   largestIconUrl,
   escapeHtml,
   mustGetElement,
-  isBlocklistStale,
+  blocklistProblem,
+  formatDate,
 } from "../shared/utils";
-import { loadPreferences, updatePreferences } from "../storage/store";
+import {
+  loadHistory,
+  loadPreferences,
+  updatePreferences,
+} from "../storage/store";
 
 // --- State ---
 let currentResult: ScanResult | null = null;
@@ -20,6 +31,7 @@ let searchQuery = "";
 // Suppression state mirrored from preferences for rendering tags/undo.
 let dismissedIds = new Set<string>();
 let allowlistIds = new Set<string>();
+let history: ExtensionHistoryMap = {};
 
 async function refreshSuppressionState(): Promise<void> {
   const prefs = await loadPreferences();
@@ -41,7 +53,15 @@ const filterBtns = document.querySelectorAll<HTMLButtonElement>(".filter-btn");
 
 const prefNotifyRed = mustGetElement<HTMLInputElement>("pref-notify-red");
 const prefNotifyYellow = mustGetElement<HTMLInputElement>("pref-notify-yellow");
+const prefNotifyChange =
+  mustGetElement<HTMLInputElement>("pref-notify-change");
 const blocklistStatusEl = mustGetElement("blocklist-status");
+const malwareBannerEl = mustGetElement("malware-banner");
+const malwareBannerTextEl = mustGetElement("malware-banner-text");
+const btnDisableMalware = mustGetElement<HTMLButtonElement>(
+  "btn-disable-malware"
+);
+const actionErrorEl = mustGetElement("action-error");
 
 async function renderBlocklistStatus(): Promise<void> {
   let status: BlocklistStatusResponse | null = null;
@@ -56,17 +76,37 @@ async function renderBlocklistStatus(): Promise<void> {
     blocklistStatusEl.textContent = "";
     return;
   }
-  const stale = isBlocklistStale(status, Date.now());
+  const problem = blocklistProblem(status, Date.now());
+  const published =
+    status.generatedAt !== null
+      ? ` · published ${formatDate(status.generatedAt)}`
+      : "";
   const updated =
     status.updatedAt !== null ? timeAgo(status.updatedAt) : "never";
-  blocklistStatusEl.textContent = `Blocklist: ${status.count} entries · updated ${updated}${
-    stale ? " · ⚠ stale or unavailable" : ""
+  blocklistStatusEl.textContent = `Blocklist: ${status.count} entries${published} · checked ${updated}${
+    problem ? ` · ⚠ ${problem}` : ""
   }`;
-  blocklistStatusEl.classList.toggle("stale", stale);
+  blocklistStatusEl.classList.toggle("stale", problem !== null);
+}
+
+/** Known-malware extensions that are running and that the user can disable. */
+function activeMalware(): ScoredExtension[] {
+  return (currentResult?.extensions ?? []).filter(
+    (ext) => isBlocklisted(ext) && ext.enabled && ext.mayDisable
+  );
+}
+
+function showActionError(message: string | null): void {
+  actionErrorEl.hidden = message === null;
+  actionErrorEl.textContent = message ?? "";
 }
 
 // --- Rendering ---
 function render(): void {
+  const malwareCount = activeMalware().length;
+  malwareBannerEl.hidden = malwareCount === 0;
+  malwareBannerTextEl.textContent = `${malwareCount} known malware extension(s) still enabled.`;
+
   if (!currentResult) {
     loadingEl.textContent = "No scan results available";
     return;
@@ -196,6 +236,7 @@ function renderExtCard(ext: ScoredExtension): string {
         `
             : `<div class="findings-title">No issues detected</div>`
         }
+        ${renderHistory(ext.id)}
         <div class="ext-actions">
           ${
             blocklisted
@@ -221,10 +262,70 @@ function renderExtCard(ext: ScoredExtension): string {
             </button>`
               : ""
           }
+          ${
+            ext.mayDisable
+              ? `<button class="btn-action danger" data-action="remove" data-ext-id="${escapeHtml(
+                  ext.id
+                )}">
+              Remove from Chrome
+            </button>`
+              : `<span class="ext-actions-note">Managed by policy — ask your administrator to remove it.</span>`
+          }
         </div>
       </div>
     </div>
   `;
+}
+
+function renderHistory(extId: string): string {
+  const record = history[extId];
+  if (!record) return "";
+  const items = [...record.changes]
+    .reverse()
+    .map(
+      (change) => `
+    <div class="history-item">
+      <span class="history-date">${formatDate(change.at)}</span>
+      <span>${describeChange(change).map(escapeHtml).join("<br />")}</span>
+    </div>
+  `
+    )
+    .join("");
+  return `
+    <div class="findings-title">History</div>
+    ${items}
+    <div class="history-item">
+      <span class="history-date">${formatDate(record.firstSeenAt)}</span>
+      <span>First seen by Extension Scanner</span>
+    </div>
+  `;
+}
+
+function describeChange(change: ExtensionChange): string[] {
+  const lines: string[] = [];
+  if (change.fromVersion !== change.toVersion) {
+    lines.push(`Version ${change.fromVersion} → ${change.toVersion}`);
+  }
+  if (change.gainedAllSites) lines.push("Gained access to all websites");
+  if (change.addedPermissions.length > 0) {
+    lines.push(`Added permissions: ${change.addedPermissions.join(", ")}`);
+  }
+  if (change.removedPermissions.length > 0) {
+    lines.push(`Removed permissions: ${change.removedPermissions.join(", ")}`);
+  }
+  if (change.addedHosts.length > 0) {
+    lines.push(`Added site access: ${change.addedHosts.join(", ")}`);
+  }
+  if (change.removedHosts.length > 0) {
+    lines.push(`Removed site access: ${change.removedHosts.join(", ")}`);
+  }
+  if (change.renamedTo !== undefined) {
+    lines.push(`Renamed "${change.renamedFrom}" → "${change.renamedTo}"`);
+  }
+  if (change.updateUrlTo !== undefined) {
+    lines.push(`Update source ${change.updateUrlFrom} → ${change.updateUrlTo}`);
+  }
+  return lines;
 }
 
 function getInstallLabel(installType: string): string {
@@ -245,8 +346,20 @@ function getInstallLabel(installType: string): string {
 // --- Actions ---
 async function handleAction(action: string, extId: string): Promise<void> {
   if (action === "disable") {
-    await chrome.management.setEnabled(extId, false);
-    // Re-scan after disabling
+    await disableExtensions([extId]);
+    return;
+  }
+
+  if (action === "remove") {
+    showActionError(null);
+    try {
+      // Chrome always shows its own confirmation dialog here.
+      await chrome.management.uninstall(extId);
+    } catch (error) {
+      // Rejects when the user cancels that dialog, which needs no message.
+      console.warn(`[ExtScanner] ${extId} was not removed:`, error);
+      return;
+    }
     btnScan.click();
     return;
   }
@@ -290,7 +403,27 @@ async function handleAction(action: string, extId: string): Promise<void> {
   render();
 }
 
+async function disableExtensions(ids: string[]): Promise<void> {
+  showActionError(null);
+  // Issued together so that all calls fall within the click's user gesture.
+  const outcomes = await Promise.allSettled(
+    ids.map((id) => chrome.management.setEnabled(id, false))
+  );
+  const failed = outcomes.filter((o) => o.status === "rejected");
+  if (failed.length > 0) {
+    console.error("[ExtScanner] Failed to disable extensions:", failed);
+    showActionError(
+      `Could not disable ${failed.length} of ${ids.length} extension(s). Disable them from chrome://extensions instead.`
+    );
+  }
+  btnScan.click();
+}
+
 // --- Event handlers ---
+btnDisableMalware.addEventListener("click", () => {
+  void disableExtensions(activeMalware().map((ext) => ext.id));
+});
+
 filterBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     filterBtns.forEach((b) => b.classList.remove("active"));
@@ -311,6 +444,7 @@ btnScan.addEventListener("click", async () => {
   try {
     const result = await sendExtMessage({ type: "RUN_SCAN" });
     currentResult = result as ScanResult | null;
+    history = await loadHistory();
     render();
     void renderBlocklistStatus();
   } catch (error) {
@@ -324,11 +458,13 @@ btnScan.addEventListener("click", async () => {
 // Preferences
 prefNotifyRed.addEventListener("change", () => savePrefs());
 prefNotifyYellow.addEventListener("change", () => savePrefs());
+prefNotifyChange.addEventListener("change", () => savePrefs());
 
 async function savePrefs(): Promise<void> {
   await updatePreferences((prefs) => {
     prefs.notifyOnNewRedExtension = prefNotifyRed.checked;
     prefs.notifyOnNewYellowExtension = prefNotifyYellow.checked;
+    prefs.notifyOnExtensionChange = prefNotifyChange.checked;
   });
 }
 
@@ -336,6 +472,7 @@ async function loadPrefs(): Promise<void> {
   const prefs = await loadPreferences();
   prefNotifyRed.checked = prefs.notifyOnNewRedExtension;
   prefNotifyYellow.checked = prefs.notifyOnNewYellowExtension;
+  prefNotifyChange.checked = prefs.notifyOnExtensionChange;
 }
 
 // --- Init ---
@@ -351,6 +488,11 @@ async function loadPrefs(): Promise<void> {
   } catch (error) {
     console.error("[ExtScanner] Failed to load scan result:", error);
     currentResult = null;
+  }
+  try {
+    history = await loadHistory();
+  } catch (error) {
+    console.error("[ExtScanner] Failed to load change history:", error);
   }
   render();
   void renderBlocklistStatus();

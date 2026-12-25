@@ -41,19 +41,34 @@ export function largestIconUrl(
 }
 
 import type { BlocklistStatus } from "./types";
-import { BLOCKLIST_STALE_AFTER_MS } from "./constants";
+import {
+  BLOCKLIST_SOURCE_STALE_AFTER_MS,
+  BLOCKLIST_STALE_AFTER_MS,
+} from "./constants";
 
 /**
- * Whether the blocklist should be shown as degraded: never refreshed, the last
- * refresh is older than the staleness budget, or the most recent fetch failed.
+ * Why the blocklist should be shown as degraded, in words for the UI, or null
+ * when it is healthy: the most recent fetch failed, it was never or not lately
+ * refreshed, or the publisher itself has stopped releasing.
  */
-export function isBlocklistStale(
+export function blocklistProblem(
   status: BlocklistStatus,
   now: number
-): boolean {
-  if (status.updatedAt === null) return true;
-  if (now - status.updatedAt > BLOCKLIST_STALE_AFTER_MS) return true;
-  return !status.lastFetchOk;
+): string | null {
+  if (!status.lastFetchOk) return "last update failed";
+  if (
+    status.updatedAt === null ||
+    now - status.updatedAt > BLOCKLIST_STALE_AFTER_MS
+  ) {
+    return "not updated recently";
+  }
+  if (
+    status.generatedAt !== null &&
+    now - status.generatedAt > BLOCKLIST_SOURCE_STALE_AFTER_MS
+  ) {
+    return "source has not published a new list recently";
+  }
+  return null;
 }
 
 export function timeAgo(timestamp: number): string {
@@ -65,4 +80,9 @@ export function timeAgo(timestamp: number): string {
   if (hours < 24) return `${hours} hour(s) ago`;
   const days = Math.floor(hours / 24);
   return `${days} day(s) ago`;
+}
+
+/** Calendar date (UTC, YYYY-MM-DD) of a timestamp. */
+export function formatDate(timestamp: number): string {
+  return new Date(timestamp).toISOString().slice(0, 10);
 }

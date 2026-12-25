@@ -11,7 +11,7 @@ import {
   largestIconUrl,
   escapeHtml,
   mustGetElement,
-  isBlocklistStale,
+  blocklistProblem,
 } from "../shared/utils";
 
 // Extensions the user has allowlisted are hidden from the popup threat list
@@ -42,11 +42,12 @@ async function renderBlocklistStatus(): Promise<void> {
     blocklistStatusEl.textContent = "";
     return;
   }
-  const stale = isBlocklistStale(status, Date.now());
-  blocklistStatusEl.textContent = stale
+  const problem = blocklistProblem(status, Date.now());
+  blocklistStatusEl.title = problem ? `Blocklist: ${problem}` : "";
+  blocklistStatusEl.textContent = problem
     ? "⚠ Blocklist stale"
     : `Blocklist: ${status.count}`;
-  blocklistStatusEl.classList.toggle("stale", stale);
+  blocklistStatusEl.classList.toggle("stale", problem !== null);
 }
 
 /**

@@ -151,7 +151,7 @@ describe("permissionsRule", () => {
 });
 
 describe("hostPermissionsRule", () => {
-  it("flags <all_urls> at 25 critical", () => {
+  it("flags <all_urls> at 30 critical", () => {
     expect(
       hostPermissionsRule.evaluate(makeExt({ hostPermissions: ["<all_urls>"] }))
     ).toEqual([
@@ -159,7 +159,7 @@ describe("hostPermissionsRule", () => {
         ruleId: "host-all-urls",
         category: "host-permissions",
         description: "Requests access to all websites",
-        score: 25,
+        score: 30,
         severity: "critical",
       },
     ]);
@@ -226,8 +226,8 @@ describe("hostPermissionsRule", () => {
       makeExt({ hostPermissions: fiveSensitive })
     );
     const sensitive = result.find((r) => r.ruleId === "host-sensitive-domains")!;
-    expect(sensitive.score).toBe(24); // capped < 25
-    // <all_urls> alone (25) still outranks five specific sensitive hosts (24).
+    expect(sensitive.score).toBe(24); // capped < 30
+    // <all_urls> alone (30) still outranks five specific sensitive hosts (24).
     const allUrls = hostPermissionsRule.evaluate(
       makeExt({ hostPermissions: ["<all_urls>"] })
     );
@@ -368,5 +368,28 @@ describe("metadataRule", () => {
       score: 10,
       severity: "high",
     });
+  });
+});
+
+describe("hostPermissionsRule: access not visible in hostPermissions", () => {
+  it("scores all-sites access gained through content scripts like <all_urls>", () => {
+    const [finding, ...rest] = hostPermissionsRule.evaluate(makeExt(), {
+      allSitesAccess: true,
+    });
+    expect(rest).toEqual([]);
+    expect(finding).toMatchObject({ ruleId: "host-all-urls-indirect", score: 30 });
+  });
+
+  it("does not count the same access twice", () => {
+    const results = hostPermissionsRule.evaluate(
+      makeExt({ hostPermissions: ["<all_urls>"] }),
+      { allSitesAccess: true }
+    );
+    expect(results.map((r) => r.ruleId)).toEqual(["host-all-urls"]);
+  });
+
+  it("adds nothing when access is limited or unknown", () => {
+    expect(hostPermissionsRule.evaluate(makeExt(), { allSitesAccess: false })).toEqual([]);
+    expect(hostPermissionsRule.evaluate(makeExt(), {})).toEqual([]);
   });
 });
