@@ -1,4 +1,5 @@
 import {
+  FETCH_TIMEOUT_MS,
   STORAGE_KEYS,
   THREAT_DETAILS_RETRY_MS,
   THREAT_DETAILS_SOURCE_URL,
@@ -38,7 +39,9 @@ export async function updateThreatDetails(ids: string[]): Promise<void> {
 
   const byId = { ...stored.byId };
   try {
-    const response = await fetch(THREAT_DETAILS_SOURCE_URL);
+    const response = await fetch(THREAT_DETAILS_SOURCE_URL, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const found = extractDetails(await response.json(), missing);
     for (const id of missing) byId[id] = found.get(id) ?? null;

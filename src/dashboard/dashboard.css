@@ -527,3 +527,31 @@ body {
   font-size: 12px;
   line-height: 1.6;
 }
+
+.managed-notice,
+.section-text {
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.managed-notice {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.managed-notice[hidden] {
+  display: none;
+}
+
+.btn-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-section + .settings-section {
+  margin-top: 16px;
+}

@@ -65,6 +65,7 @@
 
       <div class="settings-section" id="settings-section">
         <h2 class="section-title">Settings</h2>
+        <p class="managed-notice" id="managed-notice" hidden></p>
         <div class="setting-row">
           <label>
             <input type="checkbox" id="pref-notify-red" checked />
@@ -84,6 +85,17 @@
             changes its update source
           </label>
         </div>
+      </div>
+
+      <div class="settings-section">
+        <h2 class="section-title">For administrators</h2>
+        <p class="section-text">
+          Download a Chrome policy that removes the known-malware and disallowed
+          extensions found here from every browser you manage.
+        </p>
+        <button class="btn-action" id="btn-export-policy" disabled>
+          Export Chrome policy
+        </button>
       </div>
     </div>
 

@@ -5,6 +5,7 @@ import { installTypeRule } from "./install-type";
 import { metadataRule } from "./metadata";
 import { impersonationRule } from "./impersonation";
 import { recentChangesRule } from "./recent-changes";
+import { policyRule } from "./policy";
 import type { ScoringRule } from "../types";
 
 export const allRules: ScoringRule[] = [
@@ -15,4 +16,5 @@ export const allRules: ScoringRule[] = [
   metadataRule,
   impersonationRule,
   recentChangesRule,
+  policyRule,
 ];

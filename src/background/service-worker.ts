@@ -18,6 +18,8 @@ import {
 } from "../alerts/notifier";
 import { isBlocklisted } from "../scoring/classification";
 import { updateThreatDetails } from "../data/threat-details";
+import { loadManagedPolicy } from "../policy/managed-policy";
+import { reportScan } from "../policy/report";
 import { updateHistory } from "../history/history";
 import {
   SCAN_INTERVAL_MINUTES,
@@ -93,6 +95,12 @@ chrome.management.onEnabled.addListener(() =>
 chrome.management.onDisabled.addListener(() =>
   safeRun("management.onDisabled", () => performScan())
 );
+
+// Apply an administrator's new settings right away.
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area !== "managed") return;
+  void safeRun("managed settings changed", () => performScan());
+});
 
 // 5. Message handler for popup/dashboard
 chrome.runtime.onMessage.addListener((message: ExtMessage, _sender, sendResponse) => {
@@ -240,7 +248,8 @@ async function doScan(): Promise<void> {
   );
   await saveHistory(history);
 
-  const newResult = scoreAll(installed, history, now);
+  const policy = await loadManagedPolicy();
+  const newResult = scoreAll(installed, history, now, policy);
   await saveScanResult(newResult);
   await updateBadge(newResult.summary);
 
@@ -252,4 +261,5 @@ async function doScan(): Promise<void> {
   await updateThreatDetails(
     newResult.extensions.filter(isBlocklisted).map((ext) => ext.id)
   );
+  await reportScan(newResult, policy);
 }

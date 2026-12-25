@@ -40,6 +40,10 @@ After building, load the unpacked extension from the `dist/` directory in Chrome
 **Threat Details** (`src/data/threat-details.ts`, `src/response/guidance.ts`)
 - What the feed says about an installed blocklisted extension, and the steps to take. The multi-megabyte JSON is fetched only when a listed extension is installed
 
+**Managed Settings** (`src/policy/`, `docs/enterprise.md`)
+- Administrator settings from `chrome.storage.managed` (schema: `public/managed-schema.json`). Act on `loadEffectivePreferences()`; `loadPreferences()` is only for editing the user's own values
+- `report.ts` sends scan results only to a `reportUrl` set by policy
+
 **Accuracy** (`test/accuracy/`)
 - Verdicts for real manifests of honest extensions and modeled attacks. A pattern metadata cannot catch carries `knownMiss`; CI prints the rates
 

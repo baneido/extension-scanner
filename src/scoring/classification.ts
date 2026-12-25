@@ -23,6 +23,7 @@ export function decideVerdict(
   evidenceScore: number
 ): Verdict {
   if (hasBlocklistMatch(ruleResults)) return "malware";
+  if (ruleResults.some((r) => r.ruleId === "policy-blocked")) return "blocked";
   const broad = accessScore >= BROAD_ACCESS_SCORE;
   if (broad && evidenceScore >= EVIDENCE_THRESHOLDS.DANGEROUS_WITH_BROAD_ACCESS) {
     return "dangerous";
@@ -36,6 +37,7 @@ export function decideVerdict(
 
 const VERDICTS: Record<Verdict, { label: string; riskLevel: RiskLevel }> = {
   malware: { label: "Known malware", riskLevel: "red" },
+  blocked: { label: "Blocked by organization", riskLevel: "red" },
   dangerous: { label: "Dangerous", riskLevel: "red" },
   caution: { label: "Caution", riskLevel: "yellow" },
   review: { label: "Review", riskLevel: "yellow" },
@@ -74,9 +76,16 @@ function hasBlocklistMatch(ruleResults: RuleResult[]): boolean {
 /**
  * Whether the extension matched the known-malware blocklist. Keyed on the
  * blocklist rule's result id (not a score threshold) so it tracks the actual
- * signal regardless of future scoring changes. Blocklisted extensions are
- * never silenceable by allowlist/dismiss and always notify (Debt Map Q2).
+ * signal regardless of future scoring changes.
  */
 export function isBlocklisted(ext: ScoredExtension): boolean {
   return hasBlocklistMatch(ext.ruleResults);
+}
+
+/**
+ * Whether the user may dismiss or allowlist the extension. Never for known
+ * malware (Debt Map Q2) or what the organization has blocked.
+ */
+export function isSuppressible(ext: ScoredExtension): boolean {
+  return !isBlocklisted(ext) && ext.verdict !== "blocked";
 }

@@ -40,7 +40,10 @@ function result(exts: ScoredExtension[]): ScanResult {
 
 let createSpy: ReturnType<typeof vi.fn>;
 
-function installChrome(prefs: Record<string, unknown> = {}) {
+function installChrome(
+  prefs: Record<string, unknown> = {},
+  policy: Record<string, unknown> = {}
+) {
   // create() returns Promise<string> in MV3; mirror that so .catch() works.
   createSpy = vi.fn(async () => "notification-id");
   (globalThis as any).chrome = {
@@ -48,6 +51,7 @@ function installChrome(prefs: Record<string, unknown> = {}) {
       local: {
         get: vi.fn(async () => ({ userPreferences: prefs })),
       },
+      managed: { get: vi.fn(async () => policy) },
     },
     notifications: { create: createSpy },
     runtime: { getURL: (p: string) => `chrome-extension://test/${p}` },
@@ -158,6 +162,16 @@ describe("notifyNewThreats", () => {
     const curr = result([scored({ id: "a1", riskLevel: "red" })]);
     await notifyNewThreats(prev, curr);
     expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it("policy: overrides the user's switches and suppressions", async () => {
+    const curr = result([scored({ id: "a1" })]);
+    installChrome(
+      { customAllowlist: ["a1"], notifyOnNewRedExtension: false },
+      { allowUserSuppression: false, notifyOnNewRedExtension: true }
+    );
+    await notifyNewThreats(result([]), curr);
+    expect(createSpy).toHaveBeenCalledTimes(1);
   });
 
   const malware = (id: string, over: Partial<ScoredExtension> = {}) =>
