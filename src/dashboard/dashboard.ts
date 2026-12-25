@@ -15,10 +15,18 @@ import {
   compareByRisk,
   isAccessFinding,
   isBlocklisted,
+  isSuppressible,
   verdictLabel,
 } from "../scoring/classification";
 import { loadThreatDetails } from "../data/threat-details";
 import { responseSteps } from "../response/guidance";
+import {
+  applyPolicy,
+  loadEffectivePreferences,
+  loadManagedPolicy,
+  type ManagedPolicy,
+} from "../policy/managed-policy";
+import { buildRemovalPolicy } from "../policy/chrome-policy";
 import { STORAGE_KEYS } from "../shared/constants";
 import {
   timeAgo,
@@ -42,12 +50,13 @@ let searchQuery = "";
 let dismissedIds = new Set<string>();
 let allowlistIds = new Set<string>();
 let history: ExtensionHistoryMap = {};
+let policy: ManagedPolicy = {};
 let threatDetails: Record<string, ThreatDetails | null> = {};
 // Cards the user opened, so a re-render does not close them.
 const expandedIds = new Set<string>();
 
 async function refreshSuppressionState(): Promise<void> {
-  const prefs = await loadPreferences();
+  const prefs = await loadEffectivePreferences();
   dismissedIds = new Set(prefs.dismissedExtensionIds);
   allowlistIds = new Set(prefs.customAllowlist);
 }
@@ -74,6 +83,9 @@ const malwareBannerTextEl = mustGetElement("malware-banner-text");
 const btnDisableMalware = mustGetElement<HTMLButtonElement>(
   "btn-disable-malware"
 );
+const managedNoticeEl = mustGetElement("managed-notice");
+const btnExportPolicy =
+  mustGetElement<HTMLButtonElement>("btn-export-policy");
 const actionErrorEl = mustGetElement("action-error");
 
 async function renderBlocklistStatus(): Promise<void> {
@@ -109,6 +121,20 @@ function activeMalware(): ScoredExtension[] {
   );
 }
 
+/** What a policy should remove everywhere: no judgment calls, only listings. */
+function removalCandidates(): ScoredExtension[] {
+  return (currentResult?.extensions ?? []).filter(
+    (ext) => !isSuppressible(ext)
+  );
+}
+
+function renderManagedNotice(): void {
+  managedNoticeEl.hidden = Object.keys(policy).length === 0;
+  managedNoticeEl.textContent = policy.reportUrl
+    ? `Some settings are managed by your organization. It receives the list of your extensions and their verdicts at ${policy.reportUrl}.`
+    : "Some settings are managed by your organization.";
+}
+
 function showActionError(message: string | null): void {
   actionErrorEl.hidden = message === null;
   actionErrorEl.textContent = message ?? "";
@@ -119,6 +145,8 @@ function render(): void {
   const malwareCount = activeMalware().length;
   malwareBannerEl.hidden = malwareCount === 0;
   malwareBannerTextEl.textContent = `${malwareCount} known malware extension(s) still enabled.`;
+
+  btnExportPolicy.disabled = removalCandidates().length === 0;
 
   if (!currentResult) {
     loadingEl.textContent = "No scan results available";
@@ -243,9 +271,11 @@ function renderExtCard(ext: ScoredExtension): string {
         ${renderHistory(ext.id)}
         <div class="ext-actions">
           ${
-            blocklisted
-              ? `<span class="ext-actions-note">Known malware — cannot be allowlisted or dismissed.</span>`
-              : `
+            !isSuppressible(ext)
+              ? `<span class="ext-actions-note">${verdictLabel(ext.verdict)} — cannot be allowlisted or dismissed.</span>`
+              : policy.allowUserSuppression === false
+                ? ""
+                : `
           <button class="btn-action" data-action="${
             isAllowlisted ? "un-allowlist" : "allowlist"
           }" data-ext-id="${escapeHtml(ext.id)}">
@@ -431,9 +461,9 @@ async function handleAction(action: string, extId: string): Promise<void> {
   if (action === "allowlist" || action === "dismiss") {
     // Guardrail: a known-malware extension can never be silenced (Debt Map Q2).
     const ext = currentResult?.extensions.find((e) => e.id === extId);
-    if (ext && isBlocklisted(ext)) {
+    if (ext && !isSuppressible(ext)) {
       window.alert(
-        "This extension is on the known-malware blocklist and cannot be allowlisted or dismissed. Use Disable Extension instead."
+        "This extension is known malware or blocked by your organization, and cannot be allowlisted or dismissed. Use Disable Extension instead."
       );
       return;
     }
@@ -520,6 +550,17 @@ btnScan.addEventListener("click", async () => {
   }
 });
 
+btnExportPolicy.addEventListener("click", () => {
+  const json = JSON.stringify(buildRemovalPolicy(removalCandidates()), null, 2);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([json], { type: "application/json" })
+  );
+  link.download = "chrome-extension-policy.json";
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
 // Threat details are fetched after the scan result is already on screen.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local" || !(STORAGE_KEYS.THREAT_DETAILS in changes)) return;
@@ -536,14 +577,26 @@ prefNotifyChange.addEventListener("change", () => savePrefs());
 
 async function savePrefs(): Promise<void> {
   await updatePreferences((prefs) => {
-    prefs.notifyOnNewRedExtension = prefNotifyRed.checked;
-    prefs.notifyOnNewYellowExtension = prefNotifyYellow.checked;
-    prefs.notifyOnExtensionChange = prefNotifyChange.checked;
+    // A disabled box shows the organization's value, not the user's.
+    if (!prefNotifyRed.disabled) {
+      prefs.notifyOnNewRedExtension = prefNotifyRed.checked;
+    }
+    if (!prefNotifyYellow.disabled) {
+      prefs.notifyOnNewYellowExtension = prefNotifyYellow.checked;
+    }
+    if (!prefNotifyChange.disabled) {
+      prefs.notifyOnExtensionChange = prefNotifyChange.checked;
+    }
   });
 }
 
 async function loadPrefs(): Promise<void> {
-  const prefs = await loadPreferences();
+  policy = await loadManagedPolicy();
+  const prefs = applyPolicy(await loadPreferences(), policy);
+  prefNotifyRed.disabled = policy.notifyOnNewRedExtension !== undefined;
+  prefNotifyYellow.disabled = policy.notifyOnNewYellowExtension !== undefined;
+  prefNotifyChange.disabled = policy.notifyOnExtensionChange !== undefined;
+  renderManagedNotice();
   prefNotifyRed.checked = prefs.notifyOnNewRedExtension;
   prefNotifyYellow.checked = prefs.notifyOnNewYellowExtension;
   prefNotifyChange.checked = prefs.notifyOnExtensionChange;
@@ -552,6 +605,7 @@ async function loadPrefs(): Promise<void> {
 // --- Init ---
 (async () => {
   try {
+    await loadPrefs();
     await refreshSuppressionState();
   } catch (error) {
     console.error("[ExtScanner] Failed to load preferences:", error);
@@ -576,4 +630,3 @@ async function loadPrefs(): Promise<void> {
   render();
   void renderBlocklistStatus();
 })();
-loadPrefs();

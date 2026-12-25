@@ -8,6 +8,7 @@ import {
   verdictRiskLevel,
 } from "./classification";
 import { RECENT_CHANGE_MS } from "../shared/constants";
+import type { ManagedPolicy } from "../policy/managed-policy";
 import type {
   ScoredExtension,
   ExtensionHistoryMap,
@@ -46,13 +47,26 @@ export function safeEvaluate(
   }
 }
 
+// An organization's approval covers the extension as it was reviewed. It does
+// not cover a later malware listing, or what an update has changed since.
+const NOT_COVERED_BY_APPROVAL = new Set([
+  "blocklist",
+  "recent-changes",
+  "policy",
+]);
+
 export function scoreExtension(
   ext: chrome.management.ExtensionInfo,
   context: ScanContext = {}
 ): ScoredExtension {
-  const ruleResults = allRules.flatMap((rule) =>
-    safeEvaluate(rule, ext, context)
-  );
+  const ruleResults = allRules
+    .flatMap((rule) => safeEvaluate(rule, ext, context))
+    .filter(
+      (result) =>
+        context.orgStance !== "approved" ||
+        isAccessFinding(result) ||
+        NOT_COVERED_BY_APPROVAL.has(result.category)
+    );
   const accessScore = sumScores(ruleResults.filter(isAccessFinding));
   const evidenceScore = sumScores(
     ruleResults.filter((r) => !isAccessFinding(r))
@@ -106,7 +120,8 @@ export async function inspectInstalled(): Promise<InspectedExtension[]> {
 export function scoreAll(
   extensions: InspectedExtension[],
   history: ExtensionHistoryMap,
-  now: number
+  now: number,
+  policy: ManagedPolicy = {}
 ): ScanResult {
   const scored = extensions
     .map(({ info, allSitesAccess }) =>
@@ -115,6 +130,7 @@ export function scoreAll(
         recentChanges: (history[info.id]?.changes ?? []).filter(
           (change) => now - change.at <= RECENT_CHANGE_MS
         ),
+        orgStance: orgStance(info.id, policy),
       })
     )
     .sort(compareByRisk);
@@ -129,4 +145,13 @@ export function scoreAll(
     },
     scannedAt: now,
   };
+}
+
+function orgStance(
+  id: string,
+  policy: ManagedPolicy
+): ScanContext["orgStance"] {
+  if (policy.blockedExtensionIds?.includes(id)) return "blocked";
+  if (policy.approvedExtensionIds?.includes(id)) return "approved";
+  return undefined;
 }

@@ -6,10 +6,10 @@ import {
 } from "../shared/messages";
 import {
   isAccessFinding,
-  isBlocklisted,
+  isSuppressible,
   verdictLabel,
 } from "../scoring/classification";
-import { loadPreferences } from "../storage/store";
+import { loadEffectivePreferences } from "../policy/managed-policy";
 import {
   timeAgo,
   largestIconUrl,
@@ -19,7 +19,7 @@ import {
 } from "../shared/utils";
 
 // Extensions the user has allowlisted are hidden from the popup threat list
-// (but a blocklisted extension can never be hidden — Debt Map Q2).
+// (but known malware can never be hidden — Debt Map Q2).
 let allowlist = new Set<string>();
 
 // DOM elements
@@ -80,7 +80,7 @@ function renderScanResult(result: ScanResultResponse): void {
   const threats = result.extensions.filter(
     (e) =>
       (e.riskLevel === "red" || e.riskLevel === "yellow") &&
-      !(allowlist.has(e.id) && !isBlocklisted(e))
+      !(allowlist.has(e.id) && isSuppressible(e))
   );
 
   if (threats.length === 0) {
@@ -196,7 +196,7 @@ function setButtonLoading(loading: boolean): void {
 // Load initial scan result
 (async () => {
   try {
-    const prefs = await loadPreferences();
+    const prefs = await loadEffectivePreferences();
     allowlist = new Set(prefs.customAllowlist);
   } catch (error) {
     console.error("[ExtScanner] Failed to load preferences:", error);

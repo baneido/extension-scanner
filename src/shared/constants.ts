@@ -13,6 +13,12 @@ export const EVIDENCE_THRESHOLDS = {
 // How long access gained in an update keeps counting as evidence.
 export const RECENT_CHANGE_MS = 30 * 24 * 60 * 60 * 1000;
 
+// How often an unchanged scan is reported again to a managing organization.
+export const REPORT_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+// A stalled connection must not hold up the scan that is waiting for it.
+export const FETCH_TIMEOUT_MS = 20 * 1000;
+
 export const SCAN_INTERVAL_MINUTES = 60;
 export const BLOCKLIST_UPDATE_INTERVAL_MINUTES = 60 * 24; // 24 hours
 
@@ -33,6 +39,7 @@ export const STORAGE_KEYS = {
   BLOCKLIST_STATUS: "blocklistStatus",
   EXTENSION_HISTORY: "extensionHistory",
   THREAT_DETAILS: "threatDetails",
+  REPORT_STATE: "reportState",
 } as const;
 
 // A blocklist not successfully refreshed within this window is shown as stale.

@@ -1,8 +1,9 @@
 import type { ScanResult, ScoredExtension } from "../shared/types";
-import { loadPreferences } from "../storage/store";
+import { loadEffectivePreferences } from "../policy/managed-policy";
 import {
   isAccessFinding,
   isBlocklisted,
+  isSuppressible,
   riskOrdinal,
 } from "../scoring/classification";
 import type { ChangeAlert } from "../history/history";
@@ -43,7 +44,7 @@ export async function notifyNewThreats(
   previous: ScanResult | null,
   current: ScanResult
 ): Promise<Set<string>> {
-  const prefs = await loadPreferences();
+  const prefs = await loadEffectivePreferences();
   if (!previous) {
     return prefs.notifyOnNewRedExtension
       ? notifyInitialMalware(current)
@@ -81,9 +82,8 @@ export async function notifyNewThreats(
       malwareReenabled;
     if (!worsened) continue;
 
-    // Known-malware always notifies, bypassing any dismiss/allowlist entry —
-    // the suppression controls can never hide a blocklisted extension (Q2).
-    if (!nowBlocklisted) {
+    // Known malware always notifies, bypassing any dismiss/allowlist entry (Q2).
+    if (isSuppressible(ext)) {
       // Otherwise, dismiss/allowlist suppress only the FIRST-seen alert; an
       // escalation of a suppressed extension still notifies (its state changed).
       const suppressed =
@@ -132,7 +132,7 @@ function notifyInitialMalware(current: ScanResult): Set<string> {
  */
 export async function notifyChanges(alerts: ChangeAlert[]): Promise<void> {
   if (alerts.length === 0) return;
-  const prefs = await loadPreferences();
+  const prefs = await loadEffectivePreferences();
   if (!prefs.notifyOnExtensionChange) return;
 
   for (const { extensionId, extensionName, reasons } of alerts) {

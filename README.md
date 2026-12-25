@@ -94,6 +94,10 @@ The full dashboard provides:
 - One click to disable every known-malware extension at once
 - A history of version, permission, name and update-source changes per extension
 
+#### For Organizations
+
+Administrators can enforce settings, block or approve extensions, collect scan results and export a Chrome policy that removes malware everywhere. See [docs/enterprise.md](docs/enterprise.md).
+
 #### Keyboard Shortcuts
 
 - `Cmd/Ctrl + R`: Run scan
@@ -301,6 +305,10 @@ Extension Scannerは、インストールされているChrome拡張機能を分
 - 既知のマルウェアの場合は、登録理由と今やるべき手順
 - 拡張機能のメタデータ（バージョン、権限、インストールタイプ）
 - リスクのある拡張機能を無効化・除外・許可リスト登録するクイックアクション
+
+#### 組織での利用
+
+管理者は、設定の固定、拡張の禁止や承認、スキャン結果の収集、マルウェアを全端末から削除するChromeポリシーの書き出しができます。[docs/enterprise.md](docs/enterprise.md)を参照してください。
 
 #### キーボードショートカット
 

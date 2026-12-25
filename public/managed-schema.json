@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "blockedExtensionIds": {
+      "title": "Extensions your organization does not allow",
+      "description": "Extension IDs reported as high risk. Users cannot dismiss them.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "approvedExtensionIds": {
+      "title": "Extensions your organization has reviewed",
+      "description": "Extension IDs that are only reported if they appear on the malware blocklist or change after an update.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "allowUserSuppression": {
+      "title": "Let users dismiss and allowlist extensions",
+      "description": "Defaults to true.",
+      "type": "boolean"
+    },
+    "notifyOnNewRedExtension": {
+      "title": "Notify about high-risk extensions",
+      "description": "If set, users cannot change it.",
+      "type": "boolean"
+    },
+    "notifyOnNewYellowExtension": {
+      "title": "Notify about medium-risk extensions",
+      "description": "If set, users cannot change it.",
+      "type": "boolean"
+    },
+    "notifyOnExtensionChange": {
+      "title": "Notify when an installed extension changes",
+      "description": "If set, users cannot change it.",
+      "type": "boolean"
+    },
+    "reportUrl": {
+      "title": "Where to send scan reports",
+      "description": "HTTPS address that receives the installed extensions and their verdicts as JSON. Nothing is sent unless this is set.",
+      "type": "string"
+    },
+    "reportToken": {
+      "title": "Token for the report address",
+      "description": "Sent as a bearer token. Users of the computer can read it, so it should only allow submitting reports.",
+      "type": "string"
+    },
+    "reportLabel": {
+      "title": "Label included in reports",
+      "description": "For example the department or computer name.",
+      "type": "string"
+    }
+  }
+}

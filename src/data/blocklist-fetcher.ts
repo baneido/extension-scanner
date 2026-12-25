@@ -1,4 +1,5 @@
 import {
+  FETCH_TIMEOUT_MS,
   BLOCKLIST_SOURCE_URL,
   STORAGE_KEYS,
   BLOCKLIST_UPDATE_INTERVAL_MINUTES,
@@ -184,7 +185,9 @@ function toEntries(ids: Iterable<string>): Map<string, BlocklistEntry> {
 }
 
 async function fetchRemoteBlocklist() {
-  const response = await fetch(BLOCKLIST_SOURCE_URL);
+  const response = await fetch(BLOCKLIST_SOURCE_URL, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`Blocklist fetch failed: ${response.status}`);
   }

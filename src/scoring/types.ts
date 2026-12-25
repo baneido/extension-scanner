@@ -13,6 +13,8 @@ export interface ScanContext {
   allSitesAccess?: boolean;
   // Changes observed recently enough to count as evidence, oldest first.
   recentChanges?: ExtensionChange[];
+  // Decided by the administrator of a managed browser.
+  orgStance?: "blocked" | "approved";
 }
 
 export interface ScoringRule {

@@ -6,6 +6,7 @@ export type RiskLevel = "red" | "yellow" | "green";
  */
 export type Verdict =
   | "malware" // on the known-malware blocklist
+  | "blocked" // not allowed by the organization managing the browser
   | "dangerous" // strong evidence and broad access
   | "caution" // some evidence and broad access
   | "review" // evidence, but limited access
