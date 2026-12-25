@@ -1,0 +1,25 @@
+{
+  "name": "React Developer Tools",
+  "version": "8.0.1",
+  "permissions": [
+    "<all_urls>",
+    "scripting",
+    "storage",
+    "tabs"
+  ],
+  "hosts": [
+    "api.github.com",
+    "bugs.chromium.org",
+    "clients2.google.com",
+    "developer.mozilla.org",
+    "fb.me",
+    "foo.com",
+    "github.com",
+    "legacy.reactjs.org",
+    "react.dev",
+    "reactjs.org",
+    "www.w3.org"
+  ],
+  "findings": [],
+  "score": 0
+}

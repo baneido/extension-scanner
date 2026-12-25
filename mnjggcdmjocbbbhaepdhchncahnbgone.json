@@ -1,0 +1,40 @@
+{
+  "name": "SponsorBlock for YouTube - Skip Sponsorships",
+  "version": "6.1.6",
+  "permissions": [
+    "https://*.youtube.com/*",
+    "https://sponsor.ajay.app/*",
+    "scripting",
+    "storage",
+    "unlimitedStorage"
+  ],
+  "hosts": [
+    "accounts.youtube.com",
+    "ajay.app",
+    "blog.ajay.app",
+    "bugs.webkit.org",
+    "chat.sponsor.ajay.app",
+    "clients2.google.com",
+    "creativecommons.org",
+    "dearrow.ajay.app",
+    "discord.gg",
+    "en.wikipedia.org",
+    "gist.github.com",
+    "github.com",
+    "m.youtube.com",
+    "matrix.to",
+    "mchang.name",
+    "raw.githubusercontent.com",
+    "reactjs.org",
+    "sponsor.ajay.app",
+    "wiki.sponsor.ajay.app",
+    "www.flaticon.com",
+    "www.w3.org",
+    "www.youtube-nocookie.com",
+    "www.youtube.com",
+    "youtu.be",
+    "youtube.com"
+  ],
+  "findings": [],
+  "score": 0
+}
