@@ -1,6 +1,6 @@
 {
   "name": "Bitwarden Password Manager",
-  "version": "2026.11.2",
+  "version": "2026.11.3",
   "permissions": [
     "activeTab",
     "alarms",
